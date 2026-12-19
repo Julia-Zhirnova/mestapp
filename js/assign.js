@@ -10,6 +10,8 @@
   const addPeriodBtn = document.getElementById('addPeriodBtn');
   const groupDatesSummary = document.getElementById('groupDatesSummary');
 
+  const studentSection = document.getElementById('studentSection');
+  const placeSection = document.getElementById('placeSection');
   const studentGroupFilter = document.getElementById('studentGroupFilter');
   const studentSearch = document.getElementById('studentSearch');
   const studentList = document.getElementById('studentList');
@@ -18,8 +20,13 @@
   const placeMatchGroup = document.getElementById('placeMatchGroup');
   const placeList = document.getElementById('placeList');
 
+  const jumpStudentBtn = document.getElementById('jumpStudentBtn');
+  const jumpPlaceBtn = document.getElementById('jumpPlaceBtn');
   const selStudentText = document.getElementById('selStudentText');
   const selPlaceText = document.getElementById('selPlaceText');
+  const mobileDatesToggle = document.getElementById('mobileDatesToggle');
+  const mobileDatesText = document.getElementById('mobileDatesText');
+  const actionInputs = document.getElementById('actionInputs');
   const assignDateStart = document.getElementById('assignDateStart');
   const assignDateEnd = document.getElementById('assignDateEnd');
   const assignComment = document.getElementById('assignComment');
@@ -67,6 +74,7 @@
     statusEl.className = 'status' + (err ? ' error' : '');
   }
   function hideStatus() { statusEl.className = 'status hidden'; }
+  function isMobile() { return window.matchMedia('(max-width: 768px)').matches; }
 
   function formatDateDisplay(val) {
     if (!val) return '';
@@ -153,11 +161,10 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      const data = await r.json();
-      return data;
+      return await r.json();
     } catch (e) {
       console.warn('Apps Script post error', e);
-      showToast('Не удалось отправить в Google Таблицу (сохранено локально)');
+      showToast('Нет связи с Google Таблицей (сохранено локально)');
       return null;
     }
   }
@@ -208,7 +215,7 @@
       syncStatus.textContent = 'Синхронизация с Google Таблицей включена: ' + url.slice(0, 48) + '...';
       syncStatus.style.color = '#166534';
     } else {
-      syncStatus.textContent = 'Google Таблица не подключена — данные сохраняются в этом браузере (LocalStorage) и могут быть экспортированы в CSV.';
+      syncStatus.textContent = 'Google Таблица не подключена — данные сохраняются в браузере и доступны для экспорта в CSV.';
       syncStatus.style.color = '#64748b';
     }
     scriptUrlInput.value = url;
@@ -286,6 +293,14 @@
           renderStudentsList();
           renderPlacesList();
           updateSelectedInfo();
+          if (isMobile() && !selectedPlace && placeSection) {
+            setTimeout(() => {
+              const rect = placeSection.getBoundingClientRect();
+              if (rect.top > window.innerHeight * 0.55 || rect.top < 0) {
+                placeSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }, 120);
+          }
         }
       };
     });
@@ -311,10 +326,11 @@
       const isSel = selectedPlace && selectedPlace.name === p.name && selectedPlace.contractNo === p.contractNo;
       const load = countPlaceLoad(p);
       const gr = p.groups.length ? p.groups.map(g => `<span class="badge">${esc(g)}</span>`).join(' ') : '<span class="badge gray">Без группы</span>';
+      const addr = (p.address || '').replace(/\s+/g, ' ').trim();
       return `<div class="picker-item${isSel ? ' selected' : ''}" data-name="${esc(p.name)}" data-contract="${esc(p.contractNo)}">
         <div class="title">${esc(p.name)}</div>
-        <div class="meta">${gr} · Дог. ${esc(p.contractNo || '—')} ${p.supervisor ? '· ' + esc(p.supervisor) : ''}${load ? ' · <span class="badge green">Записано: ' + load + '</span>' : ''}</div>
-        <div class="meta">${esc((p.address || '').replace(/\s+/g, ' ').trim())}</div>
+        <div class="meta">${gr} · Дог. ${esc(p.contractNo || '—')}${p.supervisor ? ' · ' + esc(p.supervisor) : ''}${load ? ' · <span class="badge green">Записано: ' + load + '</span>' : ''}</div>
+        <div class="addr">${esc(addr)}</div>
       </div>`;
     }).join('');
     placeList.querySelectorAll('.picker-item').forEach(el => {
@@ -323,19 +339,28 @@
         selectedPlace = practices.find(x => x.name === name && x.contractNo === contract) || null;
         renderPlacesList();
         updateSelectedInfo();
+        if (isMobile()) {
+          showToast(selectedPlace ? 'Место выбрано — нажмите «Назначить» внизу' : 'Выбор сброшен');
+        }
       };
     });
   }
 
-  function updateSelectedInfo() {
-    selStudentText.textContent = selectedStudent ? `${selectedStudent.name} (${selectedStudent.group})` : 'не выбран';
-    selPlaceText.textContent = selectedPlace ? `${selectedPlace.name} (дог. ${selectedPlace.contractNo || '—'})` : 'не выбрано';
-    assignBtn.disabled = !(selectedStudent && selectedPlace);
+  function updateMobileDatesText() {
+    const s = assignDateStart.value;
+    const e = assignDateEnd.value;
+    if (s && e) {
+      mobileDatesText.textContent = `${formatDateDisplay(s)} — ${formatDateDisplay(e)}`;
+    } else {
+      mobileDatesText.textContent = 'не заданы';
+    }
   }
 
-  function currentGroupDatesForStudent() {
-    if (!selectedStudent) return { start: '', end: '' };
-    return ensureGroupDates(currentPeriod, selectedStudent.group);
+  function updateSelectedInfo() {
+    selStudentText.textContent = selectedStudent ? `${selectedStudent.name} (${selectedStudent.group})` : 'не выбран';
+    selPlaceText.textContent = selectedPlace ? `${selectedPlace.name}${selectedPlace.contractNo ? ' (дог. ' + selectedPlace.contractNo + ')' : ''}` : 'не выбрано';
+    assignBtn.disabled = !(selectedStudent && selectedPlace);
+    updateMobileDatesText();
   }
 
   function renderAssignments() {
@@ -364,9 +389,9 @@
       statsHtml =
         `<div class="stat-chip">Период: <b>${esc(activePeriod)}</b></div>` +
         `<div class="stat-chip">Группа: <b>${esc(activeGroup)}</b></div>` +
-        `<div class="stat-chip">Всего студентов: <b>${total}</b></div>` +
+        `<div class="stat-chip">Всего: <b>${total}</b></div>` +
         `<div class="stat-chip">Назначено: <b>${assignedCount}</b></div>` +
-        `<div class="stat-chip">Не назначено: <b>${Math.max(0, total - assignedCount)}</b></div>`;
+        `<div class="stat-chip">Свободно: <b>${Math.max(0, total - assignedCount)}</b></div>`;
       if (unassigned.length) {
         unassignedBox.style.display = 'block';
         unassignedBox.innerHTML = `<strong>Ещё не выбрали место (${unassigned.length}):</strong> ` +
@@ -390,16 +415,16 @@
       '<th>#</th><th>Период</th><th>Даты</th><th>Группа</th><th>ФИО</th><th>Место практики</th><th>№ договора</th><th>Руководитель</th><th>Телефон</th><th>Примечание</th><th></th>' +
       '</tr></thead><tbody>' +
       rows.map((a, i) => `<tr>
-        <td class="num">${i + 1}</td>
-        <td>${esc(a.period)}</td>
-        <td>${esc(formatDateDisplay(a.dateStart))} — ${esc(formatDateDisplay(a.dateEnd))}</td>
-        <td><span class="badge">${esc(a.group)}</span></td>
-        <td>${esc(a.studentName)}</td>
-        <td>${esc(a.practiceName)}</td>
-        <td>${esc(a.contractNo)}</td>
-        <td>${esc(a.supervisor)}</td>
-        <td>${esc(a.supervisorPhone)}</td>
-        <td>${esc(a.comment)}</td>
+        <td class="num" data-label="№">${i + 1}</td>
+        <td data-label="Период">${esc(a.period)}</td>
+        <td data-label="Даты">${esc(formatDateDisplay(a.dateStart))} — ${esc(formatDateDisplay(a.dateEnd))}</td>
+        <td data-label="Группа"><span class="badge">${esc(a.group)}</span></td>
+        <td data-label="Студент">${esc(a.studentName)}</td>
+        <td data-label="Место">${esc(a.practiceName)}</td>
+        <td data-label="Договор">${esc(a.contractNo)}</td>
+        <td data-label="Руководитель">${esc(a.supervisor)}</td>
+        <td data-label="Телефон">${esc(a.supervisorPhone)}</td>
+        <td data-label="Примечание">${esc(a.comment)}</td>
         <td><button type="button" class="danger" data-del="${esc(a.id)}">Удалить</button></td>
       </tr>`).join('') +
       '</tbody></table></div>';
@@ -421,8 +446,13 @@
     saveLocalState();
     await apiPost({ action: 'saveDate', period: currentPeriod, group: g, start, end });
     updateGroupSummary();
+    if (selectedStudent && selectedStudent.group === g) {
+      assignDateStart.value = start;
+      assignDateEnd.value = end;
+      updateMobileDatesText();
+    }
     renderAssignments();
-    showToast(`Даты для ${g} (${currentPeriod}) сохранены: ${formatDateDisplay(start)} — ${formatDateDisplay(end)}`);
+    showToast(`Даты для ${g} (${currentPeriod}) сохранены`);
   }
 
   async function assignStudent() {
@@ -471,7 +501,7 @@
     renderPlacesList();
     updateSelectedInfo();
     renderAssignments();
-    showToast(`Назначено: ${rec.studentName} → ${rec.practiceName} (${formatDateDisplay(dateS)} — ${formatDateDisplay(dateE)})`);
+    showToast(`Назначено: ${rec.studentName} → ${rec.practiceName}`);
   }
 
   async function deleteAssignment(id) {
@@ -658,6 +688,12 @@
     currentPeriod = periodSelect.value;
     saveLocalState();
     loadDatesIntoInputs();
+    if (selectedStudent) {
+      const d = ensureGroupDates(currentPeriod, selectedStudent.group);
+      assignDateStart.value = d.start || '';
+      assignDateEnd.value = d.end || '';
+      updateMobileDatesText();
+    }
     renderPlacesList();
     renderAssignments();
     assignPeriodFilter.value = currentPeriod;
@@ -685,6 +721,20 @@
   placeMatchGroup.onchange = renderPlacesList;
 
   assignBtn.onclick = assignStudent;
+
+  mobileDatesToggle.onclick = () => {
+    const open = actionInputs.classList.toggle('expanded');
+    mobileDatesToggle.classList.toggle('open', open);
+  };
+  assignDateStart.onchange = updateMobileDatesText;
+  assignDateEnd.onchange = updateMobileDatesText;
+
+  jumpStudentBtn.onclick = () => {
+    if (studentSection) studentSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  jumpPlaceBtn.onclick = () => {
+    if (placeSection) placeSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   assignPeriodFilter.onchange = renderAssignments;
   assignGroupFilter.onchange = renderAssignments;
