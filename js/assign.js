@@ -12,6 +12,7 @@
   const metaSchedule = document.getElementById('metaSchedule');
   const saveDatesBtn = document.getElementById('saveDatesBtn');
   const exportGroupDocBtn = document.getElementById('exportGroupDocBtn');
+  const exportGroupReportBtn = document.getElementById('exportGroupReportBtn');
   const addPeriodBtn = document.getElementById('addPeriodBtn');
   const groupDatesSummary = document.getElementById('groupDatesSummary');
 
@@ -47,6 +48,8 @@
   const assignSearch = document.getElementById('assignSearch');
   const refreshSyncBtn = document.getElementById('refreshSyncBtn');
   const exportDocBtn = document.getElementById('exportDocBtn');
+  const exportReportBtn = document.getElementById('exportReportBtn');
+  const reportExpelledCheck = document.getElementById('reportExpelledCheck');
   const exportAssignBtn = document.getElementById('exportAssignBtn');
   const exportDatesBtn = document.getElementById('exportDatesBtn');
   const syncInfo = document.getElementById('syncInfo');
@@ -80,6 +83,9 @@
   function escMultiline(s) {
     return esc(s).replace(/\n/g, '<br>');
   }
+  function normalizeText(s) {
+    return String(s ?? '').replace(/\s+/g, ' ').trim();
+  }
   function showToast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
@@ -91,7 +97,6 @@
     statusEl.className = 'status' + (err ? ' error' : '');
   }
   function hideStatus() { statusEl.className = 'status hidden'; }
-  function isMobile() { return window.matchMedia('(max-width: 768px)').matches; }
 
   function formatDateDisplay(val) {
     if (!val) return '';
@@ -355,6 +360,7 @@
     const set = new Set();
     students.forEach(s => s.group && set.add(s.group));
     practices.forEach(p => p.groups.forEach(g => set.add(g)));
+    assignments.forEach(a => a.group && set.add(a.group));
     return [...set].filter(Boolean).sort(groupSort);
   }
 
@@ -614,7 +620,7 @@
 
     assignTable.innerHTML =
       '<div class="table-wrapper"><table><thead><tr>' +
-      '<th>#</th><th>Период</th><th>Даты</th><th>Группа</th><th>ФИО</th><th>Место практики</th><th>№ договора</th><th>Руководитель</th><th>Телефон</th><th>Примечание</th><th></th>' +
+      '<th>#</th><th>Период</th><th>Даты</th><th>Группа</th><th>ФИО</th><th>Место практики</th><th>Основание</th><th>№ договора</th><th>Руководитель</th><th>Телефон</th><th>Примечание</th><th></th>' +
       '</tr></thead><tbody>' +
       rows.map((a, i) => `<tr>
         <td class="num" data-label="№">${i + 1}</td>
@@ -623,6 +629,7 @@
         <td data-label="Группа"><span class="badge">${esc(a.group)}</span></td>
         <td data-label="Студент">${esc(a.studentName)}</td>
         <td data-label="Место">${esc(a.practiceName)}</td>
+        <td data-label="Основание">${esc(getBasisForAssignment(a))}</td>
         <td data-label="Договор">${esc(a.contractNo)}</td>
         <td data-label="Руководитель">${esc(a.supervisor)}</td>
         <td data-label="Телефон">${esc(a.supervisorPhone)}</td>
@@ -715,6 +722,7 @@
         practiceAddress: (selectedPlace.address || '').replace(/\s+/g, ' ').trim(),
         contractNo: selectedPlace.contractNo,
         contractDate: selectedPlace.contractDate,
+        basis: selectedPlace.basis || '',
         supervisor: selectedPlace.supervisor,
         supervisorPhone: selectedPlace.supervisorPhone,
         supervisorRole: selectedPlace.supervisorRole,
@@ -795,6 +803,33 @@
     return res;
   }
 
+  function getBasisForAssignment(a) {
+    const b = normalizeText(a.basis);
+    if (b && !/^Договор\s*№\s*от\s*г\.?$/i.test(b)) return b;
+    const p = practices.find(x => x.name === a.practiceName && x.contractNo === a.contractNo)
+           || practices.find(x => x.name === a.practiceName);
+    if (p) {
+      const pb = normalizeText(p.basis);
+      if (pb && !/^Договор\s*№\s*от\s*г\.?$/i.test(pb)) return pb;
+    }
+    if (a.contractNo) {
+      const d = a.contractDate ? ' от ' + normalizeText(a.contractDate) : '';
+      return `Договор №${a.contractNo}${d}`;
+    }
+    return '';
+  }
+
+  function collectStudentsForGroup(period, group) {
+    const map = new Map();
+    students.filter(s => s.group === group).forEach(s => map.set(s.name, s));
+    assignments.filter(a => a.period === period && a.group === group).forEach(a => {
+      if (a.studentName && !map.has(a.studentName)) {
+        map.set(a.studentName, { group, name: a.studentName, birthDate: a.studentBirth || '' });
+      }
+    });
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  }
+
   function buildGroupDocHtml(period, group, isFirst) {
     const gd = ensureGroupDates(period, group);
     const groupAssignments = assignments.filter(a => a.period === period && a.group === group);
@@ -815,6 +850,7 @@
     });
     const baseRows = [...basesMap.values()];
     if (!baseRows.length) return '';
+    baseRows.forEach(b => b.students.sort((x, y) => x.localeCompare(y, 'ru')));
 
     const modules = gd.modules || '';
     const specialty = gd.specialty || '';
@@ -849,18 +885,79 @@
     </div>`;
   }
 
+  function buildGroupReportHtml(period, group, isFirst, markExpelled) {
+    const gd = ensureGroupDates(period, group);
+    const groupStudents = collectStudentsForGroup(period, group);
+    if (!groupStudents.length) return '';
+
+    const specialty = gd.specialty || '';
+    const groupAssignments = assignments.filter(a => a.period === period && a.group === group);
+
+    const rowsHtml = groupStudents.map((st, idx) => {
+      const a = groupAssignments.find(x => x.studentName === st.name);
+      let place = '';
+      let basis = '';
+      if (a) {
+        place = a.practiceName || '';
+        basis = getBasisForAssignment(a);
+      } else if (markExpelled) {
+        place = 'на отчисление';
+      }
+      return `<tr>
+        <td class="col-num">${idx + 1}</td>
+        <td class="col-fio">${esc(st.name)}</td>
+        <td class="col-place">${escMultiline(place)}</td>
+        <td class="col-basis">${escMultiline(basis)}</td>
+        <td class="col-sign">&nbsp;</td>
+      </tr>`;
+    }).join('');
+
+    return `<div class="${isFirst ? '' : 'page-break'}">
+      <div class="report-title">ОТЧЕТ<br>ПО ПРАКТИЧЕСКОЙ ПОДГОТОВКЕ</div>
+      <p class="report-group">ГРУППА ${esc(group)}</p>
+      <p class="doc-line">Специальность: ${esc(specialty)}</p>
+      <p class="doc-line">с ${esc(formatDateLong(gd.start))} по ${esc(formatDateLong(gd.end))} – производственная практическая подготовка</p>
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th class="col-num">№<br>п/п</th>
+            <th class="col-fio">ФИО</th>
+            <th class="col-place">Место практической<br>подготовки</th>
+            <th class="col-basis">Основание (реквизиты Договора, приложения к Договору)</th>
+            <th class="col-sign">Подпись<br>студента</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="report-footer">
+        Руководители практической подготовки __________________ Жирнова Ю.В.<br>
+        <span class="report-footer-indent">__________________ Тарджиманян Л.Н.</span>
+      </div>
+    </div>`;
+  }
+
   function downloadWordDoc(filename, bodyHtml) {
-    const docHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Закрепление за базами практики</title><style>' +
-      '@page { size: A4; margin: 2cm 1.5cm; }' +
+    const docHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Документ практики</title><style>' +
+      '@page { size: A4; margin: 1.8cm 1.5cm; }' +
       'body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.25; color: #000; }' +
       '.doc-title { text-align: center; font-size: 13pt; font-weight: bold; margin: 0 0 10pt; }' +
+      '.report-title { text-align: center; font-size: 14pt; font-weight: bold; margin: 0 0 8pt; }' +
+      '.report-group { text-align: center; font-size: 13pt; font-weight: bold; margin: 0 0 6pt; }' +
       '.doc-line { margin: 0 0 4pt; }' +
       '.doc-table { border-collapse: collapse; width: 100%; margin-top: 12pt; }' +
       '.doc-table th, .doc-table td { border: 1px solid #000; padding: 4pt 6pt; vertical-align: top; font-size: 11pt; }' +
       '.doc-table th { text-align: center; font-weight: bold; }' +
-      '.col-num { width: 8%; text-align: center; }' +
-      '.col-fio { width: 42%; }' +
-      '.col-base { width: 50%; }' +
+      '.report-table { border-collapse: collapse; width: 100%; margin-top: 10pt; }' +
+      '.report-table th, .report-table td { border: 1px solid #000; padding: 4pt 6pt; vertical-align: top; font-size: 11pt; }' +
+      '.report-table th { text-align: center; font-weight: bold; }' +
+      '.col-num { width: 7%; text-align: center; }' +
+      '.col-fio { width: 28%; }' +
+      '.col-base { width: 65%; }' +
+      '.col-place { width: 28%; }' +
+      '.col-basis { width: 35%; }' +
+      '.col-sign { width: 16%; min-height: 36pt; }' +
+      '.report-footer { margin-top: 14pt; font-size: 11pt; line-height: 1.6; }' +
+      '.report-footer-indent { padding-left: 218pt; }' +
       '.page-break { page-break-before: always; }' +
       '</style></head><body>' + bodyHtml + '</body></html>';
     const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
@@ -890,18 +987,39 @@
     const safePeriod = String(period).replace(/[^\wа-яА-ЯёЁ-]+/g, '_');
     const suffix = sortedGroups.length === 1 ? sortedGroups[0] : 'все_группы';
     downloadWordDoc(`Закрепление_практики_${safePeriod}_${suffix}.doc`, parts.join('\n'));
-    showToast('Документ Word сформирован');
+    showToast('Документ «Закрепление» сформирован');
+  }
+
+  function generateReportForGroups(groups, period, markExpelled) {
+    const sortedGroups = [...groups].sort(groupSort);
+    const parts = [];
+    let first = true;
+    sortedGroups.forEach(g => {
+      const html = buildGroupReportHtml(period, g, first, markExpelled);
+      if (html) {
+        parts.push(html);
+        first = false;
+      }
+    });
+    if (!parts.length) {
+      showToast('Нет данных для формирования отчёта');
+      return;
+    }
+    const safePeriod = String(period).replace(/[^\wа-яА-ЯёЁ-]+/g, '_');
+    const suffix = sortedGroups.length === 1 ? sortedGroups[0] : 'все_группы';
+    downloadWordDoc(`Отчет_практическая_подготовка_${safePeriod}_${suffix}.doc`, parts.join('\n'));
+    showToast('Документ «Отчёт» сформирован');
   }
 
   function exportAssignments() {
     const rows = [[
       'ID','Период','Группа','Дата начала','Дата окончания','ФИО','Место практики',
-      'Адрес','№ договора','Руководитель','Телефон','Должность руководителя',
+      'Адрес','Основание','№ договора','Руководитель','Телефон','Должность руководителя',
       'Директор','Должность директора','ИНН','Rusprofile','Примечание','Создано'
     ]];
     assignments.forEach(a => rows.push([
       a.id, a.period, a.group, formatDateDisplay(a.dateStart), formatDateDisplay(a.dateEnd),
-      a.studentName, a.practiceName, a.practiceAddress, a.contractNo,
+      a.studentName, a.practiceName, a.practiceAddress, getBasisForAssignment(a), a.contractNo,
       a.supervisor, a.supervisorPhone, a.supervisorRole, a.director, a.directorRole,
       a.inn, a.rusprofile, a.comment, a.createdAt
     ]));
@@ -960,6 +1078,7 @@
         practiceAddress: a.practiceAddress || '',
         contractNo: a.contractNo || '',
         contractDate: a.contractDate || '',
+        basis: a.basis || '',
         supervisor: a.supervisor || '',
         supervisorPhone: a.supervisorPhone || '',
         supervisorRole: a.supervisorRole || '',
@@ -976,6 +1095,7 @@
       setSyncInfo(`✅ Загружено из Google Таблицы: назначений — <b>${serverList.length}</b>, дат — <b>${(syncData.dates || []).length}</b>`, false);
     }
     saveLocalState();
+    populateSelectors();
     loadDatesIntoInputs();
     renderSelectedChips();
     renderPlacesList();
@@ -1011,6 +1131,7 @@
         .map(r => ({
           name: (r['Юридическое название'] || '').trim(),
           address: (r['База практики'] || '').trim(),
+          basis: normalizeText(r['Основание']),
           contractNo: (r['№ договора'] || '').trim(),
           contractDate: (r['Дата договора'] || '').trim(),
           groups: extractGroupsFromPractice(r),
@@ -1067,6 +1188,15 @@
       const g = dateGroupSelect.value;
       if (!g) return;
       generateDocForGroups([g], currentPeriod);
+    };
+  }
+
+  if (exportGroupReportBtn) {
+    exportGroupReportBtn.onclick = () => {
+      const g = dateGroupSelect.value;
+      if (!g) return;
+      const markExpelled = !!(reportExpelledCheck && reportExpelledCheck.checked);
+      generateReportForGroups([g], currentPeriod, markExpelled);
     };
   }
 
@@ -1154,6 +1284,28 @@
         return;
       }
       generateDocForGroups(groups, period);
+    };
+  }
+
+  if (exportReportBtn) {
+    exportReportBtn.onclick = () => {
+      const period = assignPeriodFilter.value || currentPeriod;
+      const gf = assignGroupFilter.value;
+      let groups;
+      if (gf) {
+        groups = [gf];
+      } else {
+        const set = new Set();
+        students.forEach(s => s.group && set.add(s.group));
+        assignments.filter(a => a.period === period).forEach(a => a.group && set.add(a.group));
+        groups = [...set].sort(groupSort);
+      }
+      if (!groups.length) {
+        showToast('Нет групп для отчёта');
+        return;
+      }
+      const markExpelled = !!(reportExpelledCheck && reportExpelledCheck.checked);
+      generateReportForGroups(groups, period, markExpelled);
     };
   }
 

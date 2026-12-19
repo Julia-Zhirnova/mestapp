@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Запись на практику</title>
-  <link rel="stylesheet" href="css/style.css?v=6">
+  <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body data-page="assign">
   <header class="header"><div class="container">
@@ -77,7 +77,8 @@
 
       <div class="dates-actions">
         <button type="button" id="saveDatesBtn">Сохранить настройки группы</button>
-        <button type="button" class="secondary" id="exportGroupDocBtn">📄 Документ Word (эта группа)</button>
+        <button type="button" class="secondary" id="exportGroupDocBtn">📄 Закрепление (эта группа)</button>
+        <button type="button" class="secondary" id="exportGroupReportBtn">📄 Отчёт (эта группа)</button>
         <button type="button" class="secondary" id="addPeriodBtn">+ Период</button>
       </div>
       <div id="groupDatesSummary" class="group-summary"></div>
@@ -166,9 +167,16 @@
         <select id="assignGroupFilter"><option value="">Все группы</option></select>
         <input type="text" id="assignSearch" placeholder="Поиск по ФИО или месту...">
         <button type="button" class="secondary" id="refreshSyncBtn">🔄 Обновить из таблицы</button>
-        <button type="button" class="secondary" id="exportDocBtn">📄 Документ Word</button>
+        <button type="button" class="secondary" id="exportDocBtn">📄 Закрепление Word</button>
+        <button type="button" class="secondary" id="exportReportBtn">📄 Отчёт Word</button>
         <button type="button" class="secondary" id="exportAssignBtn">Экспорт назначений CSV</button>
         <button type="button" class="secondary" id="exportDatesBtn">Экспорт дат CSV</button>
+      </div>
+      <div style="margin-bottom:10px; font-size:13px; color:#475569;">
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;">
+          <input type="checkbox" id="reportExpelledCheck" style="width:16px;height:16px;min-height:auto;margin:0;accent-color:#1e40af;">
+          В отчёте нераспределённых студентов указывать как «на отчисление»
+        </label>
       </div>
       <div id="syncInfo" class="group-summary" style="margin-bottom:8px;"></div>
       <div class="stats-row" id="statsRow"></div>
@@ -181,6 +189,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="js/config.js"></script>
-  <script src="js/assign.js?v=6"></script>
+  <script src="js/assign.js?v=7"></script>
 </body>
 </html>
