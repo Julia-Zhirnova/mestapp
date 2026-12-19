@@ -244,11 +244,11 @@
         cur.start = cur.start || def.start;
         cur.end = cur.end || def.end;
       }
-      if (cur.modules === undefined || cur.modules === '') cur.modules = defMeta.modules;
-      if (cur.specialty === undefined || cur.specialty === '') cur.specialty = defMeta.specialty;
-      if (cur.course === undefined || cur.course === '') cur.course = defMeta.course;
-      if (cur.schedule === undefined || cur.schedule === '') cur.schedule = defMeta.schedule;
-      if (cur.supervisors === undefined || cur.supervisors === '') cur.supervisors = defMeta.supervisors;
+      if (!cur.modules || !String(cur.modules).trim()) cur.modules = defMeta.modules;
+      if (!cur.specialty || !String(cur.specialty).trim()) cur.specialty = defMeta.specialty;
+      if (!cur.course || !String(cur.course).trim()) cur.course = defMeta.course;
+      if (!cur.schedule || !String(cur.schedule).trim()) cur.schedule = defMeta.schedule;
+      if (!cur.supervisors || !String(cur.supervisors).trim()) cur.supervisors = defMeta.supervisors;
     }
     return groupDates[period][group];
   }
@@ -388,6 +388,19 @@
     practices.forEach(p => p.groups.forEach(g => set.add(g)));
     assignments.forEach(a => a.group && set.add(a.group));
     return [...set].filter(Boolean).sort(groupSort);
+  }
+
+  function repairAllGroupDates() {
+    const allP = new Set(periods);
+    allP.add(currentPeriod);
+    Object.keys(groupDates).forEach(p => allP.add(p));
+    const groups = allGroups();
+    allP.forEach(p => {
+      if (!p) return;
+      if (!groupDates[p]) groupDates[p] = {};
+      Object.keys(groupDates[p]).forEach(g => ensureGroupDates(p, g));
+      groups.forEach(g => ensureGroupDates(p, g));
+    });
   }
 
   function populateSelectors() {
@@ -862,6 +875,7 @@
 
   function buildGroupDocHtml(period, group, isFirst) {
     const gd = ensureGroupDates(period, group);
+    const defMeta = defaultMetaForGroup(group);
     const groupAssignments = assignments.filter(a => a.period === period && a.group === group);
     if (!groupAssignments.length) return '';
 
@@ -882,17 +896,17 @@
     if (!baseRows.length) return '';
     baseRows.forEach(b => b.students.sort((x, y) => x.localeCompare(y, 'ru')));
 
-    const modules = gd.modules || '';
-    const specialty = gd.specialty || defaultMetaForGroup(group).specialty || '';
-    const course = gd.course || defaultMetaForGroup(group).course || '';
-    const schedule = gd.schedule || 'понедельник-пятница';
+    const modules = (gd.modules || '').trim() || defMeta.modules || '';
+    const specialty = (gd.specialty || '').trim() || defMeta.specialty || '';
+    const course = (gd.course || '').trim() || defMeta.course || '';
+    const schedule = (gd.schedule || '').trim() || defMeta.schedule || 'понедельник-пятница';
 
     const rowsHtml = baseRows.map((b, idx) => {
       const cleanAddr = cleanAddressForDoc(b.name, b.address);
-      return `<tr>
-        <td class="col-num">${idx + 1}</td>
-        <td class="col-fio">${b.students.map(esc).join('<br>')}</td>
-        <td class="col-base">${esc(b.name)}${cleanAddr ? '<br>' + escMultiline(cleanAddr) : ''}</td>
+      return `<tr style="page-break-inside:avoid;mso-row-break:avoid;">
+        <td class="col-num" style="width:45pt;">${idx + 1}</td>
+        <td class="col-fio" style="width:190pt;">${b.students.map(esc).join('<br>')}</td>
+        <td class="col-base" style="width:275pt;">${esc(b.name)}${cleanAddr ? '<br>' + escMultiline(cleanAddr) : ''}</td>
       </tr>`;
     }).join('');
 
@@ -902,17 +916,12 @@
       <p class="doc-line">Специальность: ${esc(specialty)}</p>
       <p class="doc-line">Курс ${esc(course)} группа ${esc(group)}</p>
       <p class="doc-line">Сроки и режим практики: с ${esc(formatDateLong(gd.start))} по ${esc(formatDateLong(gd.end))} – ${esc(schedule)}</p>
-      <table class="doc-table" width="510" cellspacing="0" cellpadding="3" border="1">
-        <colgroup>
-          <col width="45">
-          <col width="190">
-          <col width="275">
-        </colgroup>
+      <table class="doc-table" style="width:510pt;table-layout:fixed;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;" cellspacing="0" cellpadding="3" border="1">
         <thead>
-          <tr>
-            <th class="col-num">№№<br>п/п</th>
-            <th class="col-fio">ФИО студента</th>
-            <th class="col-base">База практики</th>
+          <tr style="page-break-inside:avoid;mso-row-break:avoid;">
+            <th class="col-num" style="width:45pt;">№№<br>п/п</th>
+            <th class="col-fio" style="width:190pt;">ФИО студента</th>
+            <th class="col-base" style="width:275pt;">База практики</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -935,10 +944,11 @@
 
   function buildGroupReportHtml(period, group, isFirst, markExpelled) {
     const gd = ensureGroupDates(period, group);
+    const defMeta = defaultMetaForGroup(group);
     const groupStudents = collectStudentsForGroup(period, group);
     if (!groupStudents.length) return '';
 
-    const specialty = gd.specialty || defaultMetaForGroup(group).specialty || '';
+    const specialty = (gd.specialty || '').trim() || defMeta.specialty || '';
     const groupAssignments = assignments.filter(a => a.period === period && a.group === group);
 
     const rowsHtml = groupStudents.map((st, idx) => {
@@ -951,12 +961,12 @@
       } else if (markExpelled) {
         place = 'на отчисление';
       }
-      return `<tr>
-        <td class="col-num">${idx + 1}</td>
-        <td class="col-fio">${esc(st.name)}</td>
-        <td class="col-place">${escMultiline(place)}</td>
-        <td class="col-basis">${escMultiline(basis)}</td>
-        <td class="col-sign">&nbsp;</td>
+      return `<tr style="page-break-inside:avoid;mso-row-break:avoid;">
+        <td class="col-num" style="width:30pt;">${idx + 1}</td>
+        <td class="col-fio" style="width:140pt;">${esc(st.name)}</td>
+        <td class="col-place" style="width:135pt;">${escMultiline(place)}</td>
+        <td class="col-basis" style="width:155pt;">${escMultiline(basis)}</td>
+        <td class="col-sign" style="width:50pt;">&nbsp;</td>
       </tr>`;
     }).join('');
 
@@ -974,21 +984,14 @@
       <p class="report-group">ГРУППА ${esc(group)}</p>
       <p class="doc-line">Специальность: ${esc(specialty)}</p>
       <p class="doc-line">с ${esc(formatDateLong(gd.start))} по ${esc(formatDateLong(gd.end))} – производственная практическая подготовка</p>
-      <table class="report-table" width="510" cellspacing="0" cellpadding="3" border="1">
-        <colgroup>
-          <col width="30">
-          <col width="140">
-          <col width="135">
-          <col width="155">
-          <col width="50">
-        </colgroup>
+      <table class="report-table" style="width:510pt;table-layout:fixed;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;" cellspacing="0" cellpadding="3" border="1">
         <thead>
-          <tr>
-            <th class="col-num">№<br>п/п</th>
-            <th class="col-fio">ФИО</th>
-            <th class="col-place">Место практической<br>подготовки</th>
-            <th class="col-basis">Основание (реквизиты Договора, приложения к Договору)</th>
-            <th class="col-sign">Подпись<br>студента</th>
+          <tr style="page-break-inside:avoid;mso-row-break:avoid;">
+            <th class="col-num" style="width:30pt;">№<br>п/п</th>
+            <th class="col-fio" style="width:140pt;">ФИО</th>
+            <th class="col-place" style="width:135pt;">Место практической<br>подготовки</th>
+            <th class="col-basis" style="width:155pt;">Основание (реквизиты Договора, приложения к Договору)</th>
+            <th class="col-sign" style="width:50pt;">Подпись<br>студента</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -998,6 +1001,8 @@
       </div>
     </div>`;
   }
+
+  const TS_WIDTHS = [26, 44, 100, 80, 48, 190, 46, 64, 50, 50, 82];
 
   function buildTeacherSummaryHtml(period, groups, markExpelled) {
     const activeGroups = groups.filter(g => {
@@ -1038,7 +1043,7 @@
         }
       });
 
-      const specialty = gd.specialty || defMeta.specialty || '';
+      const specialty = (gd.specialty || '').trim() || defMeta.specialty || '';
       const datesLine = `с ${formatDateLong(gd.start)} по ${formatDateLong(gd.end)}`;
       const orgsHtml = orgs.length ? orgs.map(esc).join('<br>') : '—';
       const supsCount = sups.length ? String(sups.length) : '-';
@@ -1054,55 +1059,42 @@
         reasonsHtml = lines.join('<br>');
       }
 
-      return `<tr>
-        <td class="ts-num">${i + 1}</td>
-        <td class="ts-group">${esc(g)}</td>
-        <td class="ts-specialty">${esc(specialty)}</td>
-        <td class="ts-dates">${esc(datesLine)}</td>
-        <td class="ts-total">${total}</td>
-        <td class="ts-orgs">${orgsHtml}</td>
-        <td class="ts-sups">${supsCount}</td>
-        <td class="ts-mc">${masterClasses}</td>
-        <td class="ts-passed">${passedStr}</td>
-        <td class="ts-failed">${failedStr}</td>
-        <td class="ts-reasons">${reasonsHtml}</td>
+      return `<tr style="page-break-inside:avoid;mso-row-break:avoid;">
+        <td class="ts-num" style="width:${TS_WIDTHS[0]}pt;">${i + 1}</td>
+        <td class="ts-group" style="width:${TS_WIDTHS[1]}pt;">${esc(g)}</td>
+        <td class="ts-specialty" style="width:${TS_WIDTHS[2]}pt;">${esc(specialty)}</td>
+        <td class="ts-dates" style="width:${TS_WIDTHS[3]}pt;">${esc(datesLine)}</td>
+        <td class="ts-total" style="width:${TS_WIDTHS[4]}pt;">${total}</td>
+        <td class="ts-orgs" style="width:${TS_WIDTHS[5]}pt;">${orgsHtml}</td>
+        <td class="ts-sups" style="width:${TS_WIDTHS[6]}pt;">${supsCount}</td>
+        <td class="ts-mc" style="width:${TS_WIDTHS[7]}pt;">${masterClasses}</td>
+        <td class="ts-passed" style="width:${TS_WIDTHS[8]}pt;">${passedStr}</td>
+        <td class="ts-failed" style="width:${TS_WIDTHS[9]}pt;">${failedStr}</td>
+        <td class="ts-reasons" style="width:${TS_WIDTHS[10]}pt;">${reasonsHtml}</td>
       </tr>`;
     }).join('');
 
-    const numbering = [1,2,3,4,5,6,7,8,9,10,11].map(n => `<td class="ts-num-num">${n}</td>`).join('');
+    const numbering = [1,2,3,4,5,6,7,8,9,10,11].map((n, idx) => `<td class="ts-num-num" style="width:${TS_WIDTHS[idx]}pt;">${n}</td>`).join('');
 
     return `<div>
       <p class="ts-append">Приложение 1<br>к приказу № ____ от «__»_______2026</p>
       <div class="report-title">Отчет<br>по практической подготовке</div>
-      <table class="teacher-summary-table" width="780" cellspacing="0" cellpadding="2" border="1">
-        <colgroup>
-          <col width="26">
-          <col width="42">
-          <col width="100">
-          <col width="80">
-          <col width="44">
-          <col width="190">
-          <col width="44">
-          <col width="62">
-          <col width="48">
-          <col width="48">
-          <col width="96">
-        </colgroup>
+      <table class="teacher-summary-table" style="width:780pt;table-layout:fixed;border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;" cellspacing="0" cellpadding="2" border="1">
         <thead>
-          <tr>
-            <th class="ts-num">№<br>п/п</th>
-            <th class="ts-group">Группа</th>
-            <th class="ts-specialty">Код и<br>наименование<br>профессии/<br>специальности СПО</th>
-            <th class="ts-dates">Срок<br>прохождения<br>практики</th>
-            <th class="ts-total">Общее<br>количество<br>обучающихся</th>
-            <th class="ts-orgs">Предприятия/Организации<br>(где проходит практика)</th>
-            <th class="ts-sups">Количество<br>наставников<br>от предприятия</th>
-            <th class="ts-mc">Количество<br>проведенных<br>мастер-классов с<br>использованием<br>материальной<br>базы работодателя</th>
-            <th class="ts-passed">Количество<br>обучающихся<br>прошедших<br>практику</th>
-            <th class="ts-failed">Количество<br>обучающихся<br>не прошедших<br>практику</th>
-            <th class="ts-reasons">Причины</th>
+          <tr style="page-break-inside:avoid;mso-row-break:avoid;">
+            <th class="ts-num" style="width:${TS_WIDTHS[0]}pt;">№<br>п/п</th>
+            <th class="ts-group" style="width:${TS_WIDTHS[1]}pt;">Группа</th>
+            <th class="ts-specialty" style="width:${TS_WIDTHS[2]}pt;">Код и<br>наименование<br>профессии/<br>специальности СПО</th>
+            <th class="ts-dates" style="width:${TS_WIDTHS[3]}pt;">Срок<br>прохождения<br>практики</th>
+            <th class="ts-total" style="width:${TS_WIDTHS[4]}pt;">Общее<br>количество<br>обучающихся</th>
+            <th class="ts-orgs" style="width:${TS_WIDTHS[5]}pt;">Предприятия/Организации<br>(где проходит практика)</th>
+            <th class="ts-sups" style="width:${TS_WIDTHS[6]}pt;">Количество<br>наставников<br>от предприятия</th>
+            <th class="ts-mc" style="width:${TS_WIDTHS[7]}pt;">Количество<br>проведенных<br>мастер-классов с<br>использованием<br>материальной<br>базы работодателя</th>
+            <th class="ts-passed" style="width:${TS_WIDTHS[8]}pt;">Количество<br>обучающихся<br>прошедших<br>практику</th>
+            <th class="ts-failed" style="width:${TS_WIDTHS[9]}pt;">Количество<br>обучающихся<br>не прошедших<br>практику</th>
+            <th class="ts-reasons" style="width:${TS_WIDTHS[10]}pt;">Причины</th>
           </tr>
-          <tr class="ts-numbering-row">${numbering}</tr>
+          <tr class="ts-numbering-row" style="page-break-inside:avoid;mso-row-break:avoid;">${numbering}</tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
       </table>
@@ -1112,8 +1104,8 @@
   function downloadWordDoc(filename, bodyHtml, orientation) {
     const isLandscape = orientation === 'landscape';
     const pageCss = isLandscape
-      ? '@page Section1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 28.35pt 28.35pt 28.35pt 28.35pt; } div.Section1 { page: Section1; }'
-      : '@page Section1 { size: 595.3pt 841.9pt; mso-page-orientation: portrait; margin: 51.02pt 42.52pt 51.02pt 42.52pt; } div.Section1 { page: Section1; }';
+      ? '@page WordSection1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 28.35pt 28.35pt 28.35pt 28.35pt; } div.WordSection1 { page: WordSection1; }'
+      : '@page WordSection1 { size: 595.3pt 841.9pt; mso-page-orientation: portrait; margin: 51.02pt 42.52pt 51.02pt 42.52pt; } div.WordSection1 { page: WordSection1; }';
 
     const styles = isLandscape
       ? `
@@ -1150,7 +1142,7 @@
     const docHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Документ практики</title><style>' +
       pageCss +
       styles +
-      '</style></head><body><div class="Section1">' + bodyHtml + '</div></body></html>';
+      '</style></head><body><div class="WordSection1">' + bodyHtml + '</div></body></html>';
 
     const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
     const a = document.createElement('a');
@@ -1299,6 +1291,7 @@
       }
       setSyncInfo(`✅ Загружено из Google Таблицы: назначений — <b>${serverList.length}</b>, дат — <b>${(syncData.dates || []).length}</b>`, false);
     }
+    repairAllGroupDates();
     saveLocalState();
     populateSelectors();
     loadDatesIntoInputs();
@@ -1350,6 +1343,7 @@
           searchBlob: Object.values(r).join(' ').toLowerCase()
         }));
 
+      repairAllGroupDates();
       populateSelectors();
       loadDatesIntoInputs();
       renderStudentsList();
