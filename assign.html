@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Запись на практику</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="assign">
+  <header class="header"><div class="container">
+    <h1>Запись на практику</h1>
+    <nav>
+      <a href="index.html">Главная</a>
+      <a href="students.html">Студенты</a>
+      <a href="practice.html">Места практики</a>
+      <a href="assign.html" class="active">Запись на практику</a>
+    </nav>
+  </div></header>
+  <main class="container wide">
+    <div id="status" class="status">Загрузка данных...</div>
+
+    <details class="sync-box panel" id="syncPanel">
+      <summary>Настройка сохранения в Google Таблицу (Apps Script)</summary>
+      <p style="font-size:13px;color:#475569;margin:8px 0;">
+        Вставьте URL веб-приложения Google Apps Script (заканчивается на <code>/exec</code>), чтобы назначения и даты сохранялись прямо в вашу Google Таблицу. Если поле пустое — данные сохраняются локально в браузере и доступны для экспорта в CSV.
+      </p>
+      <div class="form-row">
+        <div class="form-field" style="flex:3;">
+          <label>URL Apps Script</label>
+          <input type="url" id="scriptUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+        <button type="button" id="saveScriptUrlBtn">Сохранить URL</button>
+      </div>
+      <div id="syncStatus" style="font-size:12px;color:#64748b;margin-top:6px;"></div>
+    </details>
+
+    <section class="panel">
+      <h3>1. Период и даты практики для группы</h3>
+      <div class="form-row">
+        <div class="form-field">
+          <label>Период практики</label>
+          <select id="periodSelect"></select>
+        </div>
+        <div class="form-field">
+          <label>Группа</label>
+          <select id="dateGroupSelect"></select>
+        </div>
+        <div class="form-field">
+          <label>Дата начала</label>
+          <input type="date" id="dateStart">
+        </div>
+        <div class="form-field">
+          <label>Дата окончания</label>
+          <input type="date" id="dateEnd">
+        </div>
+        <button type="button" id="saveDatesBtn">Сохранить даты</button>
+        <button type="button" class="secondary" id="addPeriodBtn">+ Период</button>
+      </div>
+      <div id="groupDatesSummary" style="font-size:13px;color:#475569;margin-top:10px;"></div>
+    </section>
+
+    <section class="panel">
+      <h3>2. Выберите студента (ФИО) и место практики</h3>
+      <div class="grid-2">
+        <div>
+          <h4 style="margin:0 0 8px;">Студент</h4>
+          <div class="picker-controls">
+            <select id="studentGroupFilter"><option value="">Все группы</option></select>
+            <input type="text" id="studentSearch" placeholder="Поиск ФИО...">
+          </div>
+          <div id="studentList" class="picker-list"></div>
+        </div>
+        <div>
+          <h4 style="margin:0 0 8px;">Место практики</h4>
+          <div class="picker-controls">
+            <input type="text" id="placeSearch" placeholder="Поиск по названию, ИНН, адресу...">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;">
+              <input type="checkbox" id="placeMatchGroup"> Только для группы студента
+            </label>
+          </div>
+          <div id="placeList" class="picker-list"></div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <div class="selected-info" id="selectedInfo">
+          <div>Студент: <strong id="selStudentText">не выбран</strong></div>
+          <div>Место: <strong id="selPlaceText">не выбрано</strong></div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Дата начала (для назначения)</label>
+            <input type="date" id="assignDateStart">
+          </div>
+          <div class="form-field">
+            <label>Дата окончания (для назначения)</label>
+            <input type="date" id="assignDateEnd">
+          </div>
+          <div class="form-field" style="flex:2;">
+            <label>Примечание (отдел, подразделение и т.п.)</label>
+            <input type="text" id="assignComment" placeholder="Необязательно">
+          </div>
+          <button type="button" id="assignBtn" disabled>Назначить на практику</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3>3. Список назначений</h3>
+      <div class="controls" style="margin-bottom:10px;">
+        <select id="assignPeriodFilter"><option value="">Все периоды</option></select>
+        <select id="assignGroupFilter"><option value="">Все группы</option></select>
+        <input type="text" id="assignSearch" placeholder="Поиск по ФИО или месту...">
+        <button type="button" class="secondary" id="exportAssignBtn">Экспорт назначений CSV</button>
+        <button type="button" class="secondary" id="exportDatesBtn">Экспорт дат CSV</button>
+      </div>
+      <div class="stats-row" id="statsRow"></div>
+      <div id="unassignedBox" class="unassigned-box" style="display:none;"></div>
+      <div id="assignTable"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/assign.js"></script>
+</body>
+</html>
