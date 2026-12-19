@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Запись на практику</title>
-  <link rel="stylesheet" href="css/style.css?v=7">
+  <link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body data-page="assign">
   <header class="header"><div class="container">
@@ -72,6 +72,10 @@
         <div class="form-field">
           <label>Режим</label>
           <input type="text" id="metaSchedule" placeholder="понедельник-пятница">
+        </div>
+        <div class="form-field full">
+          <label>Руководители практической подготовки (ФИО, для отчёта)</label>
+          <textarea id="metaSupervisors" placeholder="Жирнова Ю.В.&#10;Тарджиманян Л.Н."></textarea>
         </div>
       </div>
 
@@ -169,13 +173,14 @@
         <button type="button" class="secondary" id="refreshSyncBtn">🔄 Обновить из таблицы</button>
         <button type="button" class="secondary" id="exportDocBtn">📄 Закрепление Word</button>
         <button type="button" class="secondary" id="exportReportBtn">📄 Отчёт Word</button>
+        <button type="button" class="secondary" id="exportTeacherReportBtn">📄 Свод преподавателя</button>
         <button type="button" class="secondary" id="exportAssignBtn">Экспорт назначений CSV</button>
         <button type="button" class="secondary" id="exportDatesBtn">Экспорт дат CSV</button>
       </div>
       <div style="margin-bottom:10px; font-size:13px; color:#475569;">
         <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;">
           <input type="checkbox" id="reportExpelledCheck" style="width:16px;height:16px;min-height:auto;margin:0;accent-color:#1e40af;">
-          В отчёте нераспределённых студентов указывать как «на отчисление»
+          В отчётах нераспределённых студентов указывать как «на отчисление»
         </label>
       </div>
       <div id="syncInfo" class="group-summary" style="margin-bottom:8px;"></div>
@@ -189,6 +194,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="js/config.js"></script>
-  <script src="js/assign.js?v=7"></script>
+  <script src="js/assign.js?v=8"></script>
 </body>
 </html>

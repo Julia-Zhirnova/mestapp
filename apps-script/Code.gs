@@ -10,26 +10,33 @@ function getSheet_(name, headers) {
   var ss = getSS_();
   var sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
-  if (sh.getLastRow() === 0) sh.appendRow(headers);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(headers);
+  }
   return sh;
 }
 
 function datesSheet_() {
-  var headers = ['Период', 'Группа', 'Дата начала', 'Дата окончания', 'Модули', 'Специальность', 'Курс', 'Режим'];
+  var headers = ['Период', 'Группа', 'Дата начала', 'Дата окончания', 'Модули', 'Специальность', 'Курс', 'Режим', 'Руководители'];
   var sh = getSheet_('Даты', headers);
-  if (sh.getLastColumn() < 8) {
-    sh.getRange(1, 1, 1, 8).setValues([headers]);
+  if (sh.getLastColumn() < 9) {
+    sh.getRange(1, 1, 1, 9).setValues([headers]);
   }
   return sh;
 }
 
 function assignSheet_() {
-  return getSheet_('Назначения', [
+  var headers = [
     'ID', 'Период', 'Группа', 'Дата начала', 'Дата окончания', 'ФИО',
     'Место практики', 'Адрес', '№ договора', 'Руководитель', 'Телефон',
     'Должность руководителя', 'Директор', 'Должность директора', 'ИНН',
-    'Rusprofile', 'Примечание', 'Создано'
-  ]);
+    'Rusprofile', 'Примечание', 'Создано', 'Основание'
+  ];
+  var sh = getSheet_('Назначения', headers);
+  if (sh.getLastColumn() < 19) {
+    sh.getRange(1, 19).setValue('Основание');
+  }
+  return sh;
 }
 
 function syncAll_() {
@@ -46,7 +53,8 @@ function syncAll_() {
       modules: dVals[i][4] || '',
       specialty: dVals[i][5] || '',
       course: dVals[i][6] || '',
-      schedule: dVals[i][7] || ''
+      schedule: dVals[i][7] || '',
+      supervisors: dVals[i][8] || ''
     });
   }
   var assignments = [];
@@ -70,7 +78,8 @@ function syncAll_() {
       inn: aVals[j][14],
       rusprofile: aVals[j][15],
       comment: aVals[j][16],
-      createdAt: aVals[j][17]
+      createdAt: aVals[j][17],
+      basis: aVals[j][18] || ''
     });
   }
   return { ok: true, dates: dates, assignments: assignments };
@@ -85,16 +94,22 @@ function testSync() {
 function saveDate_(p) {
   var sh = datesSheet_();
   var vals = sh.getDataRange().getValues();
-  var extra = [p.modules || '', p.specialty || '', p.course || '', p.schedule || ''];
+  var extra = [
+    p.modules || '',
+    p.specialty || '',
+    p.course || '',
+    p.schedule || '',
+    p.supervisors || ''
+  ];
   for (var i = 1; i < vals.length; i++) {
     if (String(vals[i][0]) === String(p.period) && String(vals[i][1]) === String(p.group)) {
-      sh.getRange(i + 1, 3, 1, 6).setNumberFormat('@')
-        .setValues([[p.start, p.end, extra[0], extra[1], extra[2], extra[3]]]);
+      sh.getRange(i + 1, 3, 1, 7).setNumberFormat('@')
+        .setValues([[p.start, p.end, extra[0], extra[1], extra[2], extra[3], extra[4]]]);
       return { ok: true };
     }
   }
-  sh.appendRow([p.period, p.group, p.start, p.end, extra[0], extra[1], extra[2], extra[3]]);
-  sh.getRange(sh.getLastRow(), 3, 1, 6).setNumberFormat('@');
+  sh.appendRow([p.period, p.group, p.start, p.end, extra[0], extra[1], extra[2], extra[3], extra[4]]);
+  sh.getRange(sh.getLastRow(), 3, 1, 7).setNumberFormat('@');
   return { ok: true };
 }
 
@@ -117,7 +132,7 @@ function saveAssignments_(list) {
       a.id, a.period, a.group, a.dateStart, a.dateEnd, a.studentName,
       a.practiceName, a.practiceAddress, a.contractNo, a.supervisor,
       a.supervisorPhone, a.supervisorRole, a.director, a.directorRole,
-      a.inn, a.rusprofile, a.comment, a.createdAt
+      a.inn, a.rusprofile, a.comment, a.createdAt, a.basis || ''
     ];
     var stKey = String(a.period) + '||' + String(a.studentName);
     var existingRow = mapId[String(a.id)] || mapStudent[stKey];
@@ -128,7 +143,7 @@ function saveAssignments_(list) {
     }
   }
   if (appended.length) {
-    sh.getRange(sh.getLastRow() + 1, 1, appended.length, 18).setValues(appended);
+    sh.getRange(sh.getLastRow() + 1, 1, appended.length, 19).setValues(appended);
   }
   return { ok: true, saved: list.length };
 }

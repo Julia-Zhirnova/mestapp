@@ -10,6 +10,7 @@
   const metaSpecialty = document.getElementById('metaSpecialty');
   const metaCourse = document.getElementById('metaCourse');
   const metaSchedule = document.getElementById('metaSchedule');
+  const metaSupervisors = document.getElementById('metaSupervisors');
   const saveDatesBtn = document.getElementById('saveDatesBtn');
   const exportGroupDocBtn = document.getElementById('exportGroupDocBtn');
   const exportGroupReportBtn = document.getElementById('exportGroupReportBtn');
@@ -49,6 +50,7 @@
   const refreshSyncBtn = document.getElementById('refreshSyncBtn');
   const exportDocBtn = document.getElementById('exportDocBtn');
   const exportReportBtn = document.getElementById('exportReportBtn');
+  const exportTeacherReportBtn = document.getElementById('exportTeacherReportBtn');
   const reportExpelledCheck = document.getElementById('reportExpelledCheck');
   const exportAssignBtn = document.getElementById('exportAssignBtn');
   const exportDatesBtn = document.getElementById('exportDatesBtn');
@@ -147,7 +149,8 @@
         modules: 'ПП.08 ПМ.08 Разработка дизайна веб-приложений, ПП.13 ПМ.13 Техническая поддержка процессов сопровождения веб-приложений',
         specialty: '09.02.07 Информационные системы и программирование',
         course: '2',
-        schedule: 'понедельник-пятница'
+        schedule: 'понедельник-пятница',
+        supervisors: 'Жирнова Ю.В.\nТарджиманян Л.Н.'
       };
     }
     if (g === 'ИСП-23') {
@@ -155,7 +158,8 @@
         modules: 'ПП.04 ПМ.04 Сопровождение и обслуживание программного обеспечения компьютерных систем, ПП.12 ПМ 12 Разработчик Python',
         specialty: '09.02.07 Информационные системы и программирование',
         course: '3',
-        schedule: 'понедельник-пятница'
+        schedule: 'понедельник-пятница',
+        supervisors: 'Жирнова Ю.В.\nГришакова Т.Н.'
       };
     }
     if (g === 'ИСВ-23') {
@@ -163,7 +167,8 @@
         modules: 'ПП.05 ПМ.05 Проектирование и разработка информационных систем',
         specialty: '09.02.07 Информационные системы и программирование',
         course: '3',
-        schedule: 'понедельник-пятница'
+        schedule: 'понедельник-пятница',
+        supervisors: 'Жирнова Ю.В.\nТарджиманян Л.Н.'
       };
     }
     if (g === 'ОИБ-24') {
@@ -171,14 +176,16 @@
         modules: 'ПП.04 ПМ.04 Выполнение работ по одной или нескольким профессиям рабочих, должностям служащих',
         specialty: '10.02.05 Обеспечение информационной безопасности автоматизированных систем',
         course: '2',
-        schedule: 'понедельник-пятница'
+        schedule: 'понедельник-пятница',
+        supervisors: 'Жирнова Ю.В.\nТарджиманян Л.Н.'
       };
     }
     return {
       modules: '',
       specialty: '',
       course: '',
-      schedule: 'понедельник-пятница'
+      schedule: 'понедельник-пятница',
+      supervisors: 'Жирнова Ю.В.\nТарджиманян Л.Н.'
     };
   }
 
@@ -210,7 +217,8 @@
         modules: defMeta.modules,
         specialty: defMeta.specialty,
         course: defMeta.course,
-        schedule: defMeta.schedule
+        schedule: defMeta.schedule,
+        supervisors: defMeta.supervisors
       };
     } else {
       const cur = groupDates[period][group];
@@ -223,6 +231,7 @@
       if (cur.specialty === undefined || cur.specialty === '') cur.specialty = defMeta.specialty;
       if (cur.course === undefined || cur.course === '') cur.course = defMeta.course;
       if (cur.schedule === undefined || cur.schedule === '') cur.schedule = defMeta.schedule;
+      if (cur.supervisors === undefined || cur.supervisors === '') cur.supervisors = defMeta.supervisors;
     }
     return groupDates[period][group];
   }
@@ -386,6 +395,7 @@
     metaSpecialty.value = d.specialty || '';
     metaCourse.value = d.course || '';
     metaSchedule.value = d.schedule || '';
+    metaSupervisors.value = d.supervisors || '';
     updateGroupSummary();
   }
 
@@ -398,7 +408,8 @@
       `Группа <strong>${esc(g)}</strong> · <strong>${esc(currentPeriod)}</strong>: ` +
       `${d.start ? formatDateDisplay(d.start) : '—'} — ${d.end ? formatDateDisplay(d.end) : '—'} ` +
       `(студентов в группе: ${cnt})` +
-      (d.modules ? `<br><span style="color:#64748b;">Модули: ${esc(d.modules)}</span>` : '');
+      (d.modules ? `<br><span style="color:#64748b;">Модули: ${esc(d.modules)}</span>` : '') +
+      (d.supervisors ? `<br><span style="color:#64748b;">Руководители: ${esc(d.supervisors.replace(/\n/g, ', '))}</span>` : '');
   }
 
   function isStudentSelected(student) {
@@ -657,6 +668,7 @@
     d.specialty = metaSpecialty.value.trim();
     d.course = metaCourse.value.trim();
     d.schedule = metaSchedule.value.trim();
+    d.supervisors = metaSupervisors.value.trim();
     saveLocalState();
     apiPost({
       action: 'saveDate',
@@ -667,7 +679,8 @@
       modules: d.modules,
       specialty: d.specialty,
       course: d.course,
-      schedule: d.schedule
+      schedule: d.schedule,
+      supervisors: d.supervisors
     });
     updateGroupSummary();
     if (selectedStudents.length === 1 && selectedStudents[0].group === g) {
@@ -885,6 +898,19 @@
     </div>`;
   }
 
+  function parseSupervisors(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return ['Жирнова Ю.В.', 'Тарджиманян Л.Н.'];
+    let parts;
+    if (/[\n;]+/.test(s)) {
+      parts = s.split(/[\n;]+/);
+    } else {
+      parts = s.split(/,\s*/);
+    }
+    parts = parts.map(x => x.trim()).filter(Boolean);
+    return parts.length ? parts : ['Жирнова Ю.В.', 'Тарджиманян Л.Н.'];
+  }
+
   function buildGroupReportHtml(period, group, isFirst, markExpelled) {
     const gd = ensureGroupDates(period, group);
     const groupStudents = collectStudentsForGroup(period, group);
@@ -912,6 +938,15 @@
       </tr>`;
     }).join('');
 
+    const sups = parseSupervisors(gd.supervisors);
+    const firstSup = sups[0] || '';
+    const restSup = sups.slice(1);
+
+    const footerLines = [
+      `Руководители практической подготовки __________________ ${esc(firstSup)}`,
+      ...restSup.map(s => `<span class="report-footer-indent">__________________ ${esc(s)}</span>`)
+    ].join('<br>');
+
     return `<div class="${isFirst ? '' : 'page-break'}">
       <div class="report-title">ОТЧЕТ<br>ПО ПРАКТИЧЕСКОЙ ПОДГОТОВКЕ</div>
       <p class="report-group">ГРУППА ${esc(group)}</p>
@@ -930,15 +965,107 @@
         <tbody>${rowsHtml}</tbody>
       </table>
       <div class="report-footer">
-        Руководители практической подготовки __________________ Жирнова Ю.В.<br>
-        <span class="report-footer-indent">__________________ Тарджиманян Л.Н.</span>
+        ${footerLines}
       </div>
+    </div>`;
+  }
+
+  function buildTeacherSummaryHtml(period, groups, markExpelled) {
+    const activeGroups = groups.filter(g => {
+      const sts = collectStudentsForGroup(period, g);
+      const asgs = assignments.filter(a => a.period === period && a.group === g);
+      return sts.length > 0 || asgs.length > 0;
+    });
+    if (!activeGroups.length) return '';
+
+    const rowsHtml = activeGroups.map((g, i) => {
+      const gd = ensureGroupDates(period, g);
+      const sts = collectStudentsForGroup(period, g);
+      const asgs = assignments.filter(a => a.period === period && a.group === g);
+      const total = sts.length;
+      const passedSet = new Set(asgs.map(a => a.studentName).filter(Boolean));
+      const passed = passedSet.size;
+      const unassigned = sts.filter(st => !passedSet.has(st.name));
+      const failed = Math.max(0, total - passed);
+
+      const orgs = [];
+      const orgSeen = new Set();
+      asgs.forEach(a => {
+        const name = (a.practiceName || '').trim();
+        if (name && !orgSeen.has(name)) {
+          orgSeen.add(name);
+          orgs.push(name);
+        }
+      });
+
+      const sups = [];
+      const supSeen = new Set();
+      asgs.forEach(a => {
+        const s = normalizeText(a.supervisor);
+        if (s && !supSeen.has(s)) {
+          supSeen.add(s);
+          sups.push(s);
+        }
+      });
+
+      const specialty = gd.specialty || '';
+      const datesLine = `с ${formatDateLong(gd.start)} по ${formatDateLong(gd.end)}`;
+      const orgsHtml = orgs.length ? orgs.map(esc).join('<br>') : '—';
+      const supsCount = sups.length ? String(sups.length) : '-';
+      const masterClasses = '-';
+      const passedStr = passed ? String(passed) : '-';
+      const failedStr = failed ? String(failed) : '-';
+      let reasons = '-';
+      if (unassigned.length) {
+        const names = unassigned.map(s => s.name).join(', ');
+        reasons = markExpelled ? `${names} на отчисление` : names;
+      }
+
+      return `<tr>
+        <td class="ts-num">${i + 1}</td>
+        <td class="ts-group">${esc(g)}</td>
+        <td class="ts-specialty">${esc(specialty)}</td>
+        <td class="ts-dates">${esc(datesLine)}</td>
+        <td class="ts-total">${total}</td>
+        <td class="ts-orgs">${orgsHtml}</td>
+        <td class="ts-sups">${supsCount}</td>
+        <td class="ts-mc">${masterClasses}</td>
+        <td class="ts-passed">${passedStr}</td>
+        <td class="ts-failed">${failedStr}</td>
+        <td class="ts-reasons">${escMultiline(reasons)}</td>
+      </tr>`;
+    }).join('');
+
+    const numbering = [1,2,3,4,5,6,7,8,9,10,11].map(n => `<td class="ts-num">${n}</td>`).join('');
+
+    return `<div>
+      <p class="ts-append">Приложение 1<br>к приказу № ____ от «__»_______2026</p>
+      <div class="report-title">Отчет<br>по практической подготовке</div>
+      <table class="teacher-summary-table">
+        <thead>
+          <tr>
+            <th class="ts-num">№<br>п/п</th>
+            <th class="ts-group">Группа</th>
+            <th class="ts-specialty">Код и наименование профессии/<br>специальности СПО</th>
+            <th class="ts-dates">Срок прохождения<br>практики</th>
+            <th class="ts-total">Общее количество<br>обучающихся</th>
+            <th class="ts-orgs">Предприятия/Организации (где проходит практика)</th>
+            <th class="ts-sups">Количество наставников от предприятия</th>
+            <th class="ts-mc">Количество проведенных мастер-классов с использованием материальной базы работодателя</th>
+            <th class="ts-passed">Количество обучающихся прошедших практику</th>
+            <th class="ts-failed">Количество обучающихся не прошедших практику</th>
+            <th class="ts-reasons">Причины</th>
+          </tr>
+          <tr class="ts-numbering-row">${numbering}</tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
     </div>`;
   }
 
   function downloadWordDoc(filename, bodyHtml) {
     const docHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Документ практики</title><style>' +
-      '@page { size: A4; margin: 1.8cm 1.5cm; }' +
+      '@page { size: A4 landscape; margin: 1.2cm 1cm; }' +
       'body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.25; color: #000; }' +
       '.doc-title { text-align: center; font-size: 13pt; font-weight: bold; margin: 0 0 10pt; }' +
       '.report-title { text-align: center; font-size: 14pt; font-weight: bold; margin: 0 0 8pt; }' +
@@ -959,6 +1086,22 @@
       '.report-footer { margin-top: 14pt; font-size: 11pt; line-height: 1.6; }' +
       '.report-footer-indent { padding-left: 218pt; }' +
       '.page-break { page-break-before: always; }' +
+      '.ts-append { text-align: right; font-size: 11pt; margin: 0 0 10pt; line-height: 1.3; }' +
+      '.teacher-summary-table { border-collapse: collapse; width: 100%; table-layout: fixed; }' +
+      '.teacher-summary-table th, .teacher-summary-table td { border: 1px solid #000; padding: 3pt 4pt; vertical-align: top; font-size: 9pt; line-height: 1.15; word-wrap: break-word; }' +
+      '.teacher-summary-table th { text-align: center; font-weight: bold; }' +
+      '.ts-numbering-row td { text-align: center; font-size: 9pt; }' +
+      '.ts-num { width: 4%; text-align: center; }' +
+      '.ts-group { width: 6%; text-align: center; }' +
+      '.ts-specialty { width: 11%; }' +
+      '.ts-dates { width: 10%; }' +
+      '.ts-total { width: 7%; text-align: center; }' +
+      '.ts-orgs { width: 25%; }' +
+      '.ts-sups { width: 6%; text-align: center; }' +
+      '.ts-mc { width: 7%; text-align: center; }' +
+      '.ts-passed { width: 6%; text-align: center; }' +
+      '.ts-failed { width: 6%; text-align: center; }' +
+      '.ts-reasons { width: 12%; }' +
       '</style></head><body>' + bodyHtml + '</body></html>';
     const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
     const a = document.createElement('a');
@@ -1011,6 +1154,18 @@
     showToast('Документ «Отчёт» сформирован');
   }
 
+  function generateTeacherSummary(groups, period, markExpelled) {
+    const sortedGroups = [...groups].sort(groupSort);
+    const html = buildTeacherSummaryHtml(period, sortedGroups, markExpelled);
+    if (!html) {
+      showToast('Нет данных для сводного отчёта преподавателя');
+      return;
+    }
+    const safePeriod = String(period).replace(/[^\wа-яА-ЯёЁ-]+/g, '_');
+    downloadWordDoc(`Отчет_преподавателя_свод_${safePeriod}.doc`, html);
+    showToast('Документ «Свод преподавателя» сформирован');
+  }
+
   function exportAssignments() {
     const rows = [[
       'ID','Период','Группа','Дата начала','Дата окончания','ФИО','Место практики',
@@ -1028,14 +1183,14 @@
   }
 
   function exportDates() {
-    const rows = [['Период','Группа','Дата начала','Дата окончания','Модули','Специальность','Курс','Режим']];
+    const rows = [['Период','Группа','Дата начала','Дата окончания','Модули','Специальность','Курс','Режим','Руководители']];
     periods.forEach(p => {
       const map = groupDates[p] || {};
       Object.keys(map).forEach(g => {
         const d = ensureGroupDates(p, g);
         rows.push([
           p, g, formatDateDisplay(d.start), formatDateDisplay(d.end),
-          d.modules || '', d.specialty || '', d.course || '', d.schedule || ''
+          d.modules || '', d.specialty || '', d.course || '', d.schedule || '', d.supervisors || ''
         ]);
       });
     });
@@ -1061,7 +1216,8 @@
           modules: d.modules !== undefined && d.modules !== '' ? d.modules : (cur.modules || ''),
           specialty: d.specialty !== undefined && d.specialty !== '' ? d.specialty : (cur.specialty || ''),
           course: d.course !== undefined && d.course !== '' ? d.course : (cur.course || ''),
-          schedule: d.schedule !== undefined && d.schedule !== '' ? d.schedule : (cur.schedule || '')
+          schedule: d.schedule !== undefined && d.schedule !== '' ? d.schedule : (cur.schedule || ''),
+          supervisors: d.supervisors !== undefined && d.supervisors !== '' ? d.supervisors : (cur.supervisors || '')
         };
       });
     }
@@ -1306,6 +1462,28 @@
       }
       const markExpelled = !!(reportExpelledCheck && reportExpelledCheck.checked);
       generateReportForGroups(groups, period, markExpelled);
+    };
+  }
+
+  if (exportTeacherReportBtn) {
+    exportTeacherReportBtn.onclick = () => {
+      const period = assignPeriodFilter.value || currentPeriod;
+      const gf = assignGroupFilter.value;
+      let groups;
+      if (gf) {
+        groups = [gf];
+      } else {
+        const set = new Set();
+        students.forEach(s => s.group && set.add(s.group));
+        assignments.filter(a => a.period === period).forEach(a => a.group && set.add(a.group));
+        groups = [...set].sort(groupSort);
+      }
+      if (!groups.length) {
+        showToast('Нет групп для сводного отчёта');
+        return;
+      }
+      const markExpelled = !!(reportExpelledCheck && reportExpelledCheck.checked);
+      generateTeacherSummary(groups, period, markExpelled);
     };
   }
 
