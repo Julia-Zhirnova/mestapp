@@ -532,3 +532,26 @@ details.sync-box summary { cursor: pointer; font-weight: 600; color: var(--prima
   .header h1 { font-size: 18px; }
   .header nav a { padding: 7px 12px; font-size: 13px; }
 }
+.meta-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.5fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.meta-grid .form-field.full { grid-column: 1 / -1; }
+.meta-grid textarea {
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 15px;
+  font-family: inherit;
+  min-height: 62px;
+  resize: vertical;
+  width: 100%;
+  background: #fff;
+}
+@media (max-width: 768px) {
+  .meta-grid { grid-template-columns: 1fr 1fr; }
+  .meta-grid .form-field.full { grid-column: 1 / -1; }
+  .meta-grid .form-field.course-field { max-width: none; }
+}

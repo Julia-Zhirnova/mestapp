@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Запись на практику</title>
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body data-page="assign">
   <header class="header"><div class="container">
@@ -36,7 +36,7 @@
     </details>
 
     <section class="panel">
-      <h3>1. Период и даты практики для группы</h3>
+      <h3>1. Период, даты и модули практики для группы</h3>
       <div class="dates-grid">
         <div class="form-field">
           <label>Период практики</label>
@@ -55,8 +55,29 @@
           <input type="date" id="dateEnd">
         </div>
       </div>
+
+      <div class="meta-grid">
+        <div class="form-field full">
+          <label>Практическая подготовка по (модули ПП / ПМ)</label>
+          <textarea id="metaModules" placeholder="ПП.08 ПМ.08 Разработка дизайна веб-приложений, ПП.13 ПМ.13 Техническая поддержка процессов сопровождения веб-приложений"></textarea>
+        </div>
+        <div class="form-field">
+          <label>Специальность</label>
+          <input type="text" id="metaSpecialty" placeholder="09.02.07 Информационные системы и программирование">
+        </div>
+        <div class="form-field course-field">
+          <label>Курс</label>
+          <input type="text" id="metaCourse" placeholder="2">
+        </div>
+        <div class="form-field">
+          <label>Режим</label>
+          <input type="text" id="metaSchedule" placeholder="понедельник-пятница">
+        </div>
+      </div>
+
       <div class="dates-actions">
-        <button type="button" id="saveDatesBtn">Сохранить даты</button>
+        <button type="button" id="saveDatesBtn">Сохранить настройки группы</button>
+        <button type="button" class="secondary" id="exportGroupDocBtn">📄 Документ Word (эта группа)</button>
         <button type="button" class="secondary" id="addPeriodBtn">+ Период</button>
       </div>
       <div id="groupDatesSummary" class="group-summary"></div>
@@ -144,9 +165,12 @@
         <select id="assignPeriodFilter"><option value="">Все периоды</option></select>
         <select id="assignGroupFilter"><option value="">Все группы</option></select>
         <input type="text" id="assignSearch" placeholder="Поиск по ФИО или месту...">
+        <button type="button" class="secondary" id="refreshSyncBtn">🔄 Обновить из таблицы</button>
+        <button type="button" class="secondary" id="exportDocBtn">📄 Документ Word</button>
         <button type="button" class="secondary" id="exportAssignBtn">Экспорт назначений CSV</button>
         <button type="button" class="secondary" id="exportDatesBtn">Экспорт дат CSV</button>
       </div>
+      <div id="syncInfo" class="group-summary" style="margin-bottom:8px;"></div>
       <div class="stats-row" id="statsRow"></div>
       <div id="unassignedBox" class="unassigned-box" style="display:none;"></div>
       <div id="assignTable"></div>
@@ -157,6 +181,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="js/config.js"></script>
-  <script src="js/assign.js"></script>
+  <script src="js/assign.js?v=6"></script>
 </body>
 </html>

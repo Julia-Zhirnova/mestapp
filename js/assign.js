@@ -6,7 +6,12 @@
   const dateGroupSelect = document.getElementById('dateGroupSelect');
   const dateStart = document.getElementById('dateStart');
   const dateEnd = document.getElementById('dateEnd');
+  const metaModules = document.getElementById('metaModules');
+  const metaSpecialty = document.getElementById('metaSpecialty');
+  const metaCourse = document.getElementById('metaCourse');
+  const metaSchedule = document.getElementById('metaSchedule');
   const saveDatesBtn = document.getElementById('saveDatesBtn');
+  const exportGroupDocBtn = document.getElementById('exportGroupDocBtn');
   const addPeriodBtn = document.getElementById('addPeriodBtn');
   const groupDatesSummary = document.getElementById('groupDatesSummary');
 
@@ -40,8 +45,11 @@
   const assignPeriodFilter = document.getElementById('assignPeriodFilter');
   const assignGroupFilter = document.getElementById('assignGroupFilter');
   const assignSearch = document.getElementById('assignSearch');
+  const refreshSyncBtn = document.getElementById('refreshSyncBtn');
+  const exportDocBtn = document.getElementById('exportDocBtn');
   const exportAssignBtn = document.getElementById('exportAssignBtn');
   const exportDatesBtn = document.getElementById('exportDatesBtn');
+  const syncInfo = document.getElementById('syncInfo');
   const statsRow = document.getElementById('statsRow');
   const unassignedBox = document.getElementById('unassignedBox');
   const assignTable = document.getElementById('assignTable');
@@ -50,7 +58,8 @@
   const saveScriptUrlBtn = document.getElementById('saveScriptUrlBtn');
   const syncStatus = document.getElementById('syncStatus');
 
-  const GROUPS_ORDER = ['ИС1-25', 'ИС2-25', 'ИС-24', 'ИСП-23', 'ОИБ-24'];
+  const GROUPS_ORDER = ['ИС1-25', 'ИС2-25', 'ИС-24', 'ИСП-23', 'ИСВ-23', 'ОИБ-24'];
+  const MONTHS_RU = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   const LS_DATES = 'mestapp_group_dates_v1';
   const LS_ASSIGN = 'mestapp_assignments_v1';
   const LS_PERIODS = 'mestapp_periods_v1';
@@ -67,6 +76,9 @@
 
   function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function escMultiline(s) {
+    return esc(s).replace(/\n/g, '<br>');
   }
   function showToast(msg) {
     toastEl.textContent = msg;
@@ -115,12 +127,99 @@
     return '';
   }
 
-  function defaultDatesForPeriod(period) {
-    if (period.includes('2026') && period.toLowerCase().includes('осен')) return { start: '2026-10-01', end: '2026-12-20' };
-    if (period.includes('2027') && period.toLowerCase().includes('весн')) return { start: '2027-02-01', end: '2027-05-31' };
-    if (period.includes('2027') && period.toLowerCase().includes('осен')) return { start: '2027-10-01', end: '2027-12-20' };
+  function formatDateLong(val) {
+    const iso = toIsoDate(val);
+    if (!iso) return '—';
+    const [y, m, d] = iso.split('-').map(Number);
+    if (!y || !m || !d) return '—';
+    return `${d} ${MONTHS_RU[m - 1]} ${y}`;
+  }
+
+  function defaultMetaForGroup(group) {
+    const g = String(group || '').toUpperCase();
+    if (g === 'ИС-24') {
+      return {
+        modules: 'ПП.08 ПМ.08 Разработка дизайна веб-приложений, ПП.13 ПМ.13 Техническая поддержка процессов сопровождения веб-приложений',
+        specialty: '09.02.07 Информационные системы и программирование',
+        course: '2',
+        schedule: 'понедельник-пятница'
+      };
+    }
+    if (g === 'ИСП-23') {
+      return {
+        modules: 'ПП.04 ПМ.04 Сопровождение и обслуживание программного обеспечения компьютерных систем, ПП.12 ПМ 12 Разработчик Python',
+        specialty: '09.02.07 Информационные системы и программирование',
+        course: '3',
+        schedule: 'понедельник-пятница'
+      };
+    }
+    if (g === 'ИСВ-23') {
+      return {
+        modules: 'ПП.05 ПМ.05 Проектирование и разработка информационных систем',
+        specialty: '09.02.07 Информационные системы и программирование',
+        course: '3',
+        schedule: 'понедельник-пятница'
+      };
+    }
+    if (g === 'ОИБ-24') {
+      return {
+        modules: 'ПП.04 ПМ.04 Выполнение работ по одной или нескольким профессиям рабочих, должностям служащих',
+        specialty: '10.02.05 Обеспечение информационной безопасности автоматизированных систем',
+        course: '2',
+        schedule: 'понедельник-пятница'
+      };
+    }
+    return {
+      modules: '',
+      specialty: '',
+      course: '',
+      schedule: 'понедельник-пятница'
+    };
+  }
+
+  function defaultDatesForPeriod(period, group) {
+    const p = String(period || '').toLowerCase();
+    const g = String(group || '').toUpperCase();
+    if (p.includes('весн') && p.includes('2026')) {
+      if (g === 'ИС-24') return { start: '2026-05-25', end: '2026-06-21' };
+      if (g === 'ИСП-23') return { start: '2026-06-08', end: '2026-06-28' };
+      if (g === 'ИСВ-23') return { start: '2026-03-24', end: '2026-04-13' };
+      if (g === 'ОИБ-24') return { start: '2026-06-02', end: '2026-06-22' };
+      return { start: '2026-06-01', end: '2026-06-21' };
+    }
+    if (p.includes('осен') && p.includes('2026')) return { start: '2026-10-01', end: '2026-12-20' };
+    if (p.includes('весн') && p.includes('2027')) return { start: '2027-02-01', end: '2027-05-31' };
+    if (p.includes('осен') && p.includes('2027')) return { start: '2027-10-01', end: '2027-12-20' };
     const y = new Date().getFullYear();
     return { start: `${y}-10-01`, end: `${y}-12-20` };
+  }
+
+  function ensureGroupDates(period, group) {
+    if (!groupDates[period]) groupDates[period] = {};
+    const defMeta = defaultMetaForGroup(group);
+    if (!groupDates[period][group]) {
+      const def = defaultDatesForPeriod(period, group);
+      groupDates[period][group] = {
+        start: def.start,
+        end: def.end,
+        modules: defMeta.modules,
+        specialty: defMeta.specialty,
+        course: defMeta.course,
+        schedule: defMeta.schedule
+      };
+    } else {
+      const cur = groupDates[period][group];
+      if (!cur.start || !cur.end) {
+        const def = defaultDatesForPeriod(period, group);
+        cur.start = cur.start || def.start;
+        cur.end = cur.end || def.end;
+      }
+      if (cur.modules === undefined || cur.modules === '') cur.modules = defMeta.modules;
+      if (cur.specialty === undefined || cur.specialty === '') cur.specialty = defMeta.specialty;
+      if (cur.course === undefined || cur.course === '') cur.course = defMeta.course;
+      if (cur.schedule === undefined || cur.schedule === '') cur.schedule = defMeta.schedule;
+    }
+    return groupDates[period][group];
   }
 
   function normGroup(g) { return String(g || '').replace(/[()]/g, '').trim(); }
@@ -143,13 +242,19 @@
     return (localStorage.getItem(LS_SCRIPT_URL) || (window.CONFIG && CONFIG.appsScriptUrl) || '').trim();
   }
 
+  function setSyncInfo(text, isError) {
+    if (!syncInfo) return;
+    syncInfo.innerHTML = text;
+    syncInfo.style.color = isError ? '#991b1b' : '#475569';
+  }
+
   function apiJsonp(url, action) {
     return new Promise((resolve) => {
       const cbName = 'mestapp_cb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
       window[cbName] = function (data) { cleanup(); resolve(data); };
       const script = document.createElement('script');
       const sep = url.includes('?') ? '&' : '?';
-      script.src = url + sep + 'action=' + encodeURIComponent(action) + '&callback=' + cbName;
+      script.src = url + sep + 'action=' + encodeURIComponent(action) + '&t=' + Date.now() + '&callback=' + cbName;
       script.onerror = function () { cleanup(); resolve(null); };
       function cleanup() {
         try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
@@ -165,7 +270,7 @@
     if (!url) return null;
     apiGetSync.lastError = '';
     try {
-      const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=sync', { cache: 'no-store' });
+      const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=sync&t=' + Date.now(), { cache: 'no-store' });
       if (r.ok) {
         const data = await r.json();
         if (data && data.ok) return data;
@@ -189,16 +294,15 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      return await r.json();
+      try { return await r.json(); } catch (_) { return { ok: true }; }
     } catch (e) {
       console.warn('Apps Script post error', e);
-      showToast('Нет связи с Google Таблицей (сохранено локально)');
       return null;
     }
   }
 
   async function fetchCsv(url) {
-    const r = await fetch(url, { cache: 'no-store' });
+    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const text = await r.text();
     const parsed = Papa.parse(text, { header: true, skipEmptyLines: true });
@@ -210,15 +314,15 @@
       const p = JSON.parse(localStorage.getItem(LS_PERIODS) || 'null');
       const d = JSON.parse(localStorage.getItem(LS_DATES) || '{}');
       const a = JSON.parse(localStorage.getItem(LS_ASSIGN) || '[]');
-      periods = Array.isArray(p) && p.length ? p : [...(CONFIG.periods || ['Осень 2026', 'Весна 2027', 'Осень 2027'])];
+      periods = Array.isArray(p) && p.length ? p : [...(CONFIG.periods || ['Весна 2026', 'Осень 2026', 'Весна 2027', 'Осень 2027'])];
       groupDates = d && typeof d === 'object' ? d : {};
       assignments = Array.isArray(a) ? a : [];
     } catch (_) {
-      periods = [...(CONFIG.periods || ['Осень 2026', 'Весна 2027', 'Осень 2027'])];
+      periods = [...(CONFIG.periods || ['Весна 2026', 'Осень 2026', 'Весна 2027', 'Осень 2027'])];
       groupDates = {};
       assignments = [];
     }
-    currentPeriod = localStorage.getItem('mestapp_current_period') || CONFIG.defaultPeriod || 'Осень 2026';
+    currentPeriod = localStorage.getItem('mestapp_current_period') || CONFIG.defaultPeriod || 'Весна 2026';
     if (!periods.includes(currentPeriod)) periods.unshift(currentPeriod);
   }
 
@@ -227,14 +331,6 @@
     localStorage.setItem(LS_DATES, JSON.stringify(groupDates));
     localStorage.setItem(LS_ASSIGN, JSON.stringify(assignments));
     localStorage.setItem('mestapp_current_period', currentPeriod);
-  }
-
-  function ensureGroupDates(period, group) {
-    if (!groupDates[period]) groupDates[period] = {};
-    if (!groupDates[period][group]) {
-      groupDates[period][group] = defaultDatesForPeriod(period);
-    }
-    return groupDates[period][group];
   }
 
   function updateSyncStatus() {
@@ -249,15 +345,17 @@
     scriptUrlInput.value = url;
   }
 
+  function groupSort(a, b) {
+    const ia = GROUPS_ORDER.indexOf(a), ib = GROUPS_ORDER.indexOf(b);
+    if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    return a.localeCompare(b);
+  }
+
   function allGroups() {
     const set = new Set();
     students.forEach(s => s.group && set.add(s.group));
     practices.forEach(p => p.groups.forEach(g => set.add(g)));
-    return [...set].filter(Boolean).sort((a, b) => {
-      const ia = GROUPS_ORDER.indexOf(a), ib = GROUPS_ORDER.indexOf(b);
-      if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-      return a.localeCompare(b);
-    });
+    return [...set].filter(Boolean).sort(groupSort);
   }
 
   function populateSelectors() {
@@ -278,6 +376,10 @@
     const d = ensureGroupDates(currentPeriod, g);
     dateStart.value = d.start || '';
     dateEnd.value = d.end || '';
+    metaModules.value = d.modules || '';
+    metaSpecialty.value = d.specialty || '';
+    metaCourse.value = d.course || '';
+    metaSchedule.value = d.schedule || '';
     updateGroupSummary();
   }
 
@@ -289,7 +391,8 @@
     groupDatesSummary.innerHTML =
       `Группа <strong>${esc(g)}</strong> · <strong>${esc(currentPeriod)}</strong>: ` +
       `${d.start ? formatDateDisplay(d.start) : '—'} — ${d.end ? formatDateDisplay(d.end) : '—'} ` +
-      `(студентов в группе: ${cnt})`;
+      `(студентов в группе: ${cnt})` +
+      (d.modules ? `<br><span style="color:#64748b;">Модули: ${esc(d.modules)}</span>` : '');
   }
 
   function isStudentSelected(student) {
@@ -540,10 +643,25 @@
     const end = dateEnd.value;
     if (!start || !end) { showToast('Укажите обе даты'); return; }
     if (start > end) { showToast('Дата начала позже даты окончания'); return; }
-    ensureGroupDates(currentPeriod, g);
-    groupDates[currentPeriod][g] = { start, end };
+    const d = ensureGroupDates(currentPeriod, g);
+    d.start = start;
+    d.end = end;
+    d.modules = metaModules.value.trim();
+    d.specialty = metaSpecialty.value.trim();
+    d.course = metaCourse.value.trim();
+    d.schedule = metaSchedule.value.trim();
     saveLocalState();
-    await apiPost({ action: 'saveDate', period: currentPeriod, group: g, start, end });
+    apiPost({
+      action: 'saveDate',
+      period: currentPeriod,
+      group: g,
+      start,
+      end,
+      modules: d.modules,
+      specialty: d.specialty,
+      course: d.course,
+      schedule: d.schedule
+    });
     updateGroupSummary();
     if (selectedStudents.length === 1 && selectedStudents[0].group === g) {
       assignDateStart.value = start;
@@ -552,10 +670,10 @@
     renderSelectedChips();
     updateMobileDatesText();
     renderAssignments();
-    showToast(`Даты для ${g} (${currentPeriod}) сохранены`);
+    showToast(`Настройки для ${g} (${currentPeriod}) сохранены`);
   }
 
-  async function assignStudents() {
+  function assignStudents() {
     if (!selectedStudents.length || !selectedPlace) return;
     const period = currentPeriod;
     const single = selectedStudents.length === 1;
@@ -568,7 +686,9 @@
     }
 
     const created = [];
+    let idx = 0;
     for (const st of selectedStudents) {
+      idx++;
       let dateS, dateE;
       if (single) {
         const gd = ensureGroupDates(period, st.group);
@@ -584,7 +704,7 @@
         return;
       }
       const rec = {
-        id: 'a' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        id: 'a' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
         period,
         group: st.group,
         dateStart: dateS,
@@ -610,9 +730,6 @@
 
     assignments.push(...created);
     saveLocalState();
-    for (const rec of created) {
-      await apiPost({ action: 'saveAssignment', assignment: rec });
-    }
 
     selectedPlace = null;
     selectedStudents = [];
@@ -623,6 +740,14 @@
     updateSelectedInfo();
     renderAssignments();
     showToast(`Назначено: ${created.length} студ. → ${created[0].practiceName}`);
+
+    apiPost({ action: 'saveAssignments', assignments: created }).then(res => {
+      if (!res || !res.ok) {
+        setSyncInfo('⚠️ Не удалось подтвердить сохранение в Google Таблицу (сохранено локально).', true);
+      } else {
+        setSyncInfo(`✅ В Google Таблицу отправлено строк: ${created.length}`, false);
+      }
+    });
   }
 
   async function deleteAssignment(id) {
@@ -631,7 +756,7 @@
     if (!confirm('Удалить назначение?')) return;
     assignments.splice(idx, 1);
     saveLocalState();
-    await apiPost({ action: 'deleteAssignment', id });
+    apiPost({ action: 'deleteAssignment', id });
     renderAssignments();
     renderPlacesList();
     showToast('Назначение удалено');
@@ -648,6 +773,124 @@
     a.download = filename;
     a.click();
     URL.revokeObjectURL(a.href);
+  }
+
+  function cleanAddressForDoc(baseName, address) {
+    const raw = String(address || '').replace(/\r/g, '').trim();
+    if (!raw) return '';
+    let lines = raw.split('\n').map(s => s.trim()).filter(Boolean);
+    const norm = s => String(s || '').toLowerCase().replace(/[«»"]/g, '"').replace(/\s+/g, ' ').trim();
+    const bn = norm(baseName);
+    if (lines.length > 1) {
+      const first = norm(lines[0]);
+      if (first === bn || first.includes(bn) || (bn && bn.includes(first))) {
+        lines.shift();
+      }
+    }
+    let res = lines.join('\n').trim();
+    const bnRaw = String(baseName || '').trim();
+    if (res && bnRaw && res.toLowerCase().startsWith(bnRaw.toLowerCase())) {
+      res = res.slice(bnRaw.length).replace(/^[\s,;:]+/, '').trim();
+    }
+    return res;
+  }
+
+  function buildGroupDocHtml(period, group, isFirst) {
+    const gd = ensureGroupDates(period, group);
+    const groupAssignments = assignments.filter(a => a.period === period && a.group === group);
+    if (!groupAssignments.length) return '';
+
+    const basesMap = new Map();
+    groupAssignments.forEach(a => {
+      const name = (a.practiceName || '').trim();
+      const address = (a.practiceAddress || '').replace(/\s+/g, ' ').trim();
+      const key = name + '||' + address;
+      if (!basesMap.has(key)) {
+        basesMap.set(key, { name, address, students: [] });
+      }
+      const entry = basesMap.get(key);
+      if (a.studentName && !entry.students.includes(a.studentName)) {
+        entry.students.push(a.studentName);
+      }
+    });
+    const baseRows = [...basesMap.values()];
+    if (!baseRows.length) return '';
+
+    const modules = gd.modules || '';
+    const specialty = gd.specialty || '';
+    const course = gd.course || '';
+    const schedule = gd.schedule || 'понедельник-пятница';
+
+    const rowsHtml = baseRows.map((b, idx) => {
+      const cleanAddr = cleanAddressForDoc(b.name, b.address);
+      return `<tr>
+        <td class="col-num">${idx + 1}</td>
+        <td class="col-fio">${b.students.map(esc).join('<br>')}</td>
+        <td class="col-base">${esc(b.name)}${cleanAddr ? '<br>' + escMultiline(cleanAddr) : ''}</td>
+      </tr>`;
+    }).join('');
+
+    return `<div class="${isFirst ? '' : 'page-break'}">
+      <h1 class="doc-title">Закрепление за базами практической подготовки</h1>
+      <p class="doc-line">Практическая подготовка по ${esc(modules)}</p>
+      <p class="doc-line">Специальность: ${esc(specialty)}</p>
+      <p class="doc-line">Курс ${esc(course)} группа ${esc(group)}</p>
+      <p class="doc-line">Сроки и режим практики: с ${esc(formatDateLong(gd.start))} по ${esc(formatDateLong(gd.end))} – ${esc(schedule)}</p>
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th class="col-num">№№<br>п/п</th>
+            <th class="col-fio">ФИО студента</th>
+            <th class="col-base">База практики</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>`;
+  }
+
+  function downloadWordDoc(filename, bodyHtml) {
+    const docHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Закрепление за базами практики</title><style>' +
+      '@page { size: A4; margin: 2cm 1.5cm; }' +
+      'body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.25; color: #000; }' +
+      '.doc-title { text-align: center; font-size: 13pt; font-weight: bold; margin: 0 0 10pt; }' +
+      '.doc-line { margin: 0 0 4pt; }' +
+      '.doc-table { border-collapse: collapse; width: 100%; margin-top: 12pt; }' +
+      '.doc-table th, .doc-table td { border: 1px solid #000; padding: 4pt 6pt; vertical-align: top; font-size: 11pt; }' +
+      '.doc-table th { text-align: center; font-weight: bold; }' +
+      '.col-num { width: 8%; text-align: center; }' +
+      '.col-fio { width: 42%; }' +
+      '.col-base { width: 50%; }' +
+      '.page-break { page-break-before: always; }' +
+      '</style></head><body>' + bodyHtml + '</body></html>';
+    const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  function generateDocForGroups(groups, period) {
+    const sortedGroups = [...groups].sort(groupSort);
+    const parts = [];
+    let first = true;
+    sortedGroups.forEach(g => {
+      const html = buildGroupDocHtml(period, g, first);
+      if (html) {
+        parts.push(html);
+        first = false;
+      }
+    });
+    if (!parts.length) {
+      showToast('Нет назначений для формирования документа');
+      return;
+    }
+    const safePeriod = String(period).replace(/[^\wа-яА-ЯёЁ-]+/g, '_');
+    const suffix = sortedGroups.length === 1 ? sortedGroups[0] : 'все_группы';
+    downloadWordDoc(`Закрепление_практики_${safePeriod}_${suffix}.doc`, parts.join('\n'));
+    showToast('Документ Word сформирован');
   }
 
   function exportAssignments() {
@@ -667,16 +910,78 @@
   }
 
   function exportDates() {
-    const rows = [['Период','Группа','Дата начала','Дата окончания']];
+    const rows = [['Период','Группа','Дата начала','Дата окончания','Модули','Специальность','Курс','Режим']];
     periods.forEach(p => {
       const map = groupDates[p] || {};
       Object.keys(map).forEach(g => {
-        const d = map[g];
-        rows.push([p, g, formatDateDisplay(d.start), formatDateDisplay(d.end)]);
+        const d = ensureGroupDates(p, g);
+        rows.push([
+          p, g, formatDateDisplay(d.start), formatDateDisplay(d.end),
+          d.modules || '', d.specialty || '', d.course || '', d.schedule || ''
+        ]);
       });
     });
     downloadCsv('group_dates.csv', rows);
-    showToast('Экспорт дат: group_dates.csv');
+    showToast('Экспорт дат и модулей: group_dates.csv');
+  }
+
+  async function syncFromSheet(showResult) {
+    const syncData = await apiGetSync();
+    if (!syncData) {
+      const err = apiGetSync.lastError ? ' (' + apiGetSync.lastError + ')' : '';
+      setSyncInfo('⚠️ Не удалось получить данные из Google Таблицы' + err + '.', true);
+      if (showResult) showToast('Нет связи с Google Таблицей');
+      return false;
+    }
+    if (Array.isArray(syncData.dates) && syncData.dates.length) {
+      syncData.dates.forEach(d => {
+        if (!groupDates[d.period]) groupDates[d.period] = {};
+        const cur = groupDates[d.period][d.group] || {};
+        groupDates[d.period][d.group] = {
+          start: toIsoDate(d.start) || cur.start || '',
+          end: toIsoDate(d.end) || cur.end || '',
+          modules: d.modules !== undefined && d.modules !== '' ? d.modules : (cur.modules || ''),
+          specialty: d.specialty !== undefined && d.specialty !== '' ? d.specialty : (cur.specialty || ''),
+          course: d.course !== undefined && d.course !== '' ? d.course : (cur.course || ''),
+          schedule: d.schedule !== undefined && d.schedule !== '' ? d.schedule : (cur.schedule || '')
+        };
+      });
+    }
+    if (Array.isArray(syncData.assignments)) {
+      const serverList = syncData.assignments.map(a => ({
+        id: String(a.id || ('a' + Math.random().toString(36).slice(2, 8))),
+        period: a.period || '',
+        group: a.group || '',
+        dateStart: toIsoDate(a.dateStart),
+        dateEnd: toIsoDate(a.dateEnd),
+        studentName: a.studentName || '',
+        studentBirth: a.studentBirth || '',
+        practiceName: a.practiceName || '',
+        practiceAddress: a.practiceAddress || '',
+        contractNo: a.contractNo || '',
+        contractDate: a.contractDate || '',
+        supervisor: a.supervisor || '',
+        supervisorPhone: a.supervisorPhone || '',
+        supervisorRole: a.supervisorRole || '',
+        director: a.director || '',
+        directorRole: a.directorRole || '',
+        inn: a.inn || '',
+        rusprofile: a.rusprofile || '',
+        comment: a.comment || '',
+        createdAt: a.createdAt || ''
+      }));
+      if (serverList.length > 0 || assignments.length === 0) {
+        assignments = serverList;
+      }
+      setSyncInfo(`✅ Загружено из Google Таблицы: назначений — <b>${serverList.length}</b>, дат — <b>${(syncData.dates || []).length}</b>`, false);
+    }
+    saveLocalState();
+    loadDatesIntoInputs();
+    renderSelectedChips();
+    renderPlacesList();
+    renderAssignments();
+    if (showResult) showToast('Данные обновлены из Google Таблицы');
+    return true;
   }
 
   async function init() {
@@ -697,8 +1002,8 @@
           birthDate: formatDateDisplay(r['Дата рождения'])
         }))
         .sort((a, b) => {
-          const ia = GROUPS_ORDER.indexOf(a.group), ib = GROUPS_ORDER.indexOf(b.group);
-          return ((ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)) || a.name.localeCompare(b.name, 'ru');
+          const ga = GROUPS_ORDER.indexOf(a.group), gb = GROUPS_ORDER.indexOf(b.group);
+          return ((ga < 0 ? 99 : ga) - (gb < 0 ? 99 : gb)) || a.name.localeCompare(b.name, 'ru');
         });
 
       practices = prRows
@@ -719,44 +1024,6 @@
           searchBlob: Object.values(r).join(' ').toLowerCase()
         }));
 
-      const syncData = await apiGetSync();
-      if (syncData) {
-        if (Array.isArray(syncData.dates) && syncData.dates.length) {
-          syncData.dates.forEach(d => {
-            if (!groupDates[d.period]) groupDates[d.period] = {};
-            groupDates[d.period][d.group] = {
-              start: toIsoDate(d.start),
-              end: toIsoDate(d.end)
-            };
-          });
-        }
-        if (Array.isArray(syncData.assignments)) {
-          assignments = syncData.assignments.map(a => ({
-            id: String(a.id || ('a' + Math.random().toString(36).slice(2, 8))),
-            period: a.period || '',
-            group: a.group || '',
-            dateStart: toIsoDate(a.dateStart),
-            dateEnd: toIsoDate(a.dateEnd),
-            studentName: a.studentName || '',
-            studentBirth: a.studentBirth || '',
-            practiceName: a.practiceName || '',
-            practiceAddress: a.practiceAddress || '',
-            contractNo: a.contractNo || '',
-            contractDate: a.contractDate || '',
-            supervisor: a.supervisor || '',
-            supervisorPhone: a.supervisorPhone || '',
-            supervisorRole: a.supervisorRole || '',
-            director: a.director || '',
-            directorRole: a.directorRole || '',
-            inn: a.inn || '',
-            rusprofile: a.rusprofile || '',
-            comment: a.comment || '',
-            createdAt: a.createdAt || ''
-          }));
-        }
-        saveLocalState();
-      }
-
       populateSelectors();
       loadDatesIntoInputs();
       renderStudentsList();
@@ -766,13 +1033,10 @@
       updateSyncStatus();
       hideStatus();
 
-      const params = new URLSearchParams(location.search);
-      if (params.get('period')) {
-        currentPeriod = params.get('period');
-        if (!periods.includes(currentPeriod)) periods.push(currentPeriod);
-        populateSelectors();
-        loadDatesIntoInputs();
-        renderAssignments();
+      if (getScriptUrl()) {
+        await syncFromSheet(false);
+      } else {
+        setSyncInfo('Google Таблица не подключена — показаны локальные данные.', false);
       }
     } catch (e) {
       showStatus('Ошибка загрузки данных: ' + e.message, true);
@@ -797,6 +1061,15 @@
   };
   dateGroupSelect.onchange = loadDatesIntoInputs;
   saveDatesBtn.onclick = saveGroupDates;
+
+  if (exportGroupDocBtn) {
+    exportGroupDocBtn.onclick = () => {
+      const g = dateGroupSelect.value;
+      if (!g) return;
+      generateDocForGroups([g], currentPeriod);
+    };
+  }
+
   addPeriodBtn.onclick = () => {
     const name = prompt('Название периода (например, Осень 2028):');
     if (!name || !name.trim()) return;
@@ -835,7 +1108,6 @@
 
   placeSearch.oninput = renderPlacesList;
   placeMatchGroup.onchange = renderPlacesList;
-
   assignBtn.onclick = assignStudents;
 
   mobileDatesToggle.onclick = () => {
@@ -856,30 +1128,58 @@
   assignGroupFilter.onchange = renderAssignments;
   assignSearch.oninput = renderAssignments;
 
+  if (refreshSyncBtn) {
+    refreshSyncBtn.onclick = async () => {
+      refreshSyncBtn.disabled = true;
+      refreshSyncBtn.textContent = '⏳ Обновление...';
+      await syncFromSheet(true);
+      refreshSyncBtn.disabled = false;
+      refreshSyncBtn.textContent = '🔄 Обновить из таблицы';
+    };
+  }
+
+  if (exportDocBtn) {
+    exportDocBtn.onclick = () => {
+      const period = assignPeriodFilter.value || currentPeriod;
+      const gf = assignGroupFilter.value;
+      let groups;
+      if (gf) {
+        groups = [gf];
+      } else {
+        const set = new Set(assignments.filter(a => a.period === period).map(a => a.group).filter(Boolean));
+        groups = [...set].sort(groupSort);
+      }
+      if (!groups.length) {
+        showToast('Нет назначений для экспорта');
+        return;
+      }
+      generateDocForGroups(groups, period);
+    };
+  }
+
   exportAssignBtn.onclick = exportAssignments;
   exportDatesBtn.onclick = exportDates;
 
   saveScriptUrlBtn.onclick = async () => {
     let u = scriptUrlInput.value.trim();
     if (u && u.includes('googleusercontent.com')) {
-      showStatus('Это ссылка редиректа googleusercontent.com. Нужна ссылка вида https://script.google.com/macros/s/.../exec из «Управление развертываниями».', true);
+      showStatus('Это ссылка редиректа googleusercontent.com. Нужна ссылка вида https://script.google.com/macros/s/.../exec.', true);
       return;
     }
     if (u && !u.endsWith('/exec') && !u.endsWith('/dev')) {
-      showStatus('URL должен заканчиваться на /exec (Web App URL из Apps Script).', true);
+      showStatus('URL должен заканчиваться на /exec.', true);
       return;
     }
     localStorage.setItem(LS_SCRIPT_URL, u);
     updateSyncStatus();
     if (u) {
       showStatus('Проверка связи с Google Таблицей...', false);
-      const syncData = await apiGetSync();
-      if (syncData) {
+      const ok = await syncFromSheet(true);
+      if (ok) {
+        hideStatus();
         showToast('Связь с Google Таблицей установлена!');
-        location.reload();
       } else {
-        const err = apiGetSync.lastError ? ' (' + apiGetSync.lastError + ')' : '';
-        showStatus('Не удалось подключиться к Apps Script' + err + '. Запустите testSync в привязанном к таблице скрипте и разрешите доступ, затем обновите развёртывание (Новая версия).', true);
+        showStatus('Не удалось подключиться к Apps Script. Запустите testSync и создайте Новую версию развёртывания.', true);
       }
     } else {
       showToast('URL очищен, сохранение локальное');
