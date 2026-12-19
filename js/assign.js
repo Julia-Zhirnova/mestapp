@@ -143,11 +143,16 @@
   }
 
   function defaultMetaForGroup(group) {
-    const g = String(group || '').toUpperCase();
+    const g = String(group || '').toUpperCase().trim();
+    const isOIB = g.startsWith('ОИБ');
+    const specialty = isOIB
+      ? '10.02.05 Обеспечение информационной безопасности автоматизированных систем'
+      : '09.02.07 Информационные системы и программирование';
+
     if (g === 'ИС-24') {
       return {
         modules: 'ПП.08 ПМ.08 Разработка дизайна веб-приложений, ПП.13 ПМ.13 Техническая поддержка процессов сопровождения веб-приложений',
-        specialty: '09.02.07 Информационные системы и программирование',
+        specialty,
         course: '2',
         schedule: 'понедельник-пятница',
         supervisors: 'Жирнова Ю.В.\nТарджиманян Л.Н.'
@@ -156,7 +161,7 @@
     if (g === 'ИСП-23') {
       return {
         modules: 'ПП.04 ПМ.04 Сопровождение и обслуживание программного обеспечения компьютерных систем, ПП.12 ПМ 12 Разработчик Python',
-        specialty: '09.02.07 Информационные системы и программирование',
+        specialty,
         course: '3',
         schedule: 'понедельник-пятница',
         supervisors: 'Жирнова Ю.В.\nГришакова Т.Н.'
@@ -165,7 +170,7 @@
     if (g === 'ИСВ-23') {
       return {
         modules: 'ПП.05 ПМ.05 Проектирование и разработка информационных систем',
-        specialty: '09.02.07 Информационные системы и программирование',
+        specialty,
         course: '3',
         schedule: 'понедельник-пятница',
         supervisors: 'Жирнова Ю.В.\nТарджиманян Л.Н.'
@@ -174,7 +179,16 @@
     if (g === 'ОИБ-24') {
       return {
         modules: 'ПП.04 ПМ.04 Выполнение работ по одной или нескольким профессиям рабочих, должностям служащих',
-        specialty: '10.02.05 Обеспечение информационной безопасности автоматизированных систем',
+        specialty,
+        course: '2',
+        schedule: 'понедельник-пятница',
+        supervisors: 'Жирнова Ю.В.\nТарджиманян Л.Н.'
+      };
+    }
+    if (g === 'ИС1-25' || g === 'ИС2-25') {
+      return {
+        modules: 'ПМ.14 Выполнение работ по освоению профессии 16199 Оператор ЭВМ',
+        specialty,
         course: '2',
         schedule: 'понедельник-пятница',
         supervisors: 'Жирнова Ю.В.\nТарджиманян Л.Н.'
@@ -182,7 +196,7 @@
     }
     return {
       modules: '',
-      specialty: '',
+      specialty,
       course: '',
       schedule: 'понедельник-пятница',
       supervisors: 'Жирнова Ю.В.\nТарджиманян Л.Н.'
@@ -199,7 +213,10 @@
       if (g === 'ОИБ-24') return { start: '2026-06-02', end: '2026-06-22' };
       return { start: '2026-06-01', end: '2026-06-21' };
     }
-    if (p.includes('осен') && p.includes('2026')) return { start: '2026-10-01', end: '2026-12-20' };
+    if (p.includes('осен') && p.includes('2026')) {
+      if (g === 'ИС1-25' || g === 'ИС2-25') return { start: '2026-12-01', end: '2026-12-21' };
+      return { start: '2026-10-01', end: '2026-12-20' };
+    }
     if (p.includes('весн') && p.includes('2027')) return { start: '2027-02-01', end: '2027-05-31' };
     if (p.includes('осен') && p.includes('2027')) return { start: '2027-10-01', end: '2027-12-20' };
     const y = new Date().getFullYear();
@@ -866,8 +883,8 @@
     baseRows.forEach(b => b.students.sort((x, y) => x.localeCompare(y, 'ru')));
 
     const modules = gd.modules || '';
-    const specialty = gd.specialty || '';
-    const course = gd.course || '';
+    const specialty = gd.specialty || defaultMetaForGroup(group).specialty || '';
+    const course = gd.course || defaultMetaForGroup(group).course || '';
     const schedule = gd.schedule || 'понедельник-пятница';
 
     const rowsHtml = baseRows.map((b, idx) => {
@@ -885,7 +902,12 @@
       <p class="doc-line">Специальность: ${esc(specialty)}</p>
       <p class="doc-line">Курс ${esc(course)} группа ${esc(group)}</p>
       <p class="doc-line">Сроки и режим практики: с ${esc(formatDateLong(gd.start))} по ${esc(formatDateLong(gd.end))} – ${esc(schedule)}</p>
-      <table class="doc-table">
+      <table class="doc-table" width="510" cellspacing="0" cellpadding="3" border="1">
+        <colgroup>
+          <col width="45">
+          <col width="190">
+          <col width="275">
+        </colgroup>
         <thead>
           <tr>
             <th class="col-num">№№<br>п/п</th>
@@ -916,7 +938,7 @@
     const groupStudents = collectStudentsForGroup(period, group);
     if (!groupStudents.length) return '';
 
-    const specialty = gd.specialty || '';
+    const specialty = gd.specialty || defaultMetaForGroup(group).specialty || '';
     const groupAssignments = assignments.filter(a => a.period === period && a.group === group);
 
     const rowsHtml = groupStudents.map((st, idx) => {
@@ -952,7 +974,14 @@
       <p class="report-group">ГРУППА ${esc(group)}</p>
       <p class="doc-line">Специальность: ${esc(specialty)}</p>
       <p class="doc-line">с ${esc(formatDateLong(gd.start))} по ${esc(formatDateLong(gd.end))} – производственная практическая подготовка</p>
-      <table class="report-table">
+      <table class="report-table" width="510" cellspacing="0" cellpadding="3" border="1">
+        <colgroup>
+          <col width="30">
+          <col width="140">
+          <col width="135">
+          <col width="155">
+          <col width="50">
+        </colgroup>
         <thead>
           <tr>
             <th class="col-num">№<br>п/п</th>
@@ -980,6 +1009,7 @@
 
     const rowsHtml = activeGroups.map((g, i) => {
       const gd = ensureGroupDates(period, g);
+      const defMeta = defaultMetaForGroup(g);
       const sts = collectStudentsForGroup(period, g);
       const asgs = assignments.filter(a => a.period === period && a.group === g);
       const total = sts.length;
@@ -1008,17 +1038,20 @@
         }
       });
 
-      const specialty = gd.specialty || '';
+      const specialty = gd.specialty || defMeta.specialty || '';
       const datesLine = `с ${formatDateLong(gd.start)} по ${formatDateLong(gd.end)}`;
       const orgsHtml = orgs.length ? orgs.map(esc).join('<br>') : '—';
       const supsCount = sups.length ? String(sups.length) : '-';
       const masterClasses = '-';
       const passedStr = passed ? String(passed) : '-';
       const failedStr = failed ? String(failed) : '-';
-      let reasons = '-';
+      let reasonsHtml = '-';
       if (unassigned.length) {
-        const names = unassigned.map(s => s.name).join(', ');
-        reasons = markExpelled ? `${names} на отчисление` : names;
+        const lines = unassigned.map(s => {
+          const nm = esc(s.name);
+          return markExpelled ? `${nm} — на отчисление` : nm;
+        });
+        reasonsHtml = lines.join('<br>');
       }
 
       return `<tr>
@@ -1032,28 +1065,41 @@
         <td class="ts-mc">${masterClasses}</td>
         <td class="ts-passed">${passedStr}</td>
         <td class="ts-failed">${failedStr}</td>
-        <td class="ts-reasons">${escMultiline(reasons)}</td>
+        <td class="ts-reasons">${reasonsHtml}</td>
       </tr>`;
     }).join('');
 
-    const numbering = [1,2,3,4,5,6,7,8,9,10,11].map(n => `<td class="ts-num">${n}</td>`).join('');
+    const numbering = [1,2,3,4,5,6,7,8,9,10,11].map(n => `<td class="ts-num-num">${n}</td>`).join('');
 
     return `<div>
       <p class="ts-append">Приложение 1<br>к приказу № ____ от «__»_______2026</p>
       <div class="report-title">Отчет<br>по практической подготовке</div>
-      <table class="teacher-summary-table">
+      <table class="teacher-summary-table" width="780" cellspacing="0" cellpadding="2" border="1">
+        <colgroup>
+          <col width="26">
+          <col width="42">
+          <col width="100">
+          <col width="80">
+          <col width="44">
+          <col width="190">
+          <col width="44">
+          <col width="62">
+          <col width="48">
+          <col width="48">
+          <col width="96">
+        </colgroup>
         <thead>
           <tr>
             <th class="ts-num">№<br>п/п</th>
             <th class="ts-group">Группа</th>
-            <th class="ts-specialty">Код и наименование профессии/<br>специальности СПО</th>
-            <th class="ts-dates">Срок прохождения<br>практики</th>
-            <th class="ts-total">Общее количество<br>обучающихся</th>
-            <th class="ts-orgs">Предприятия/Организации (где проходит практика)</th>
-            <th class="ts-sups">Количество наставников от предприятия</th>
-            <th class="ts-mc">Количество проведенных мастер-классов с использованием материальной базы работодателя</th>
-            <th class="ts-passed">Количество обучающихся прошедших практику</th>
-            <th class="ts-failed">Количество обучающихся не прошедших практику</th>
+            <th class="ts-specialty">Код и<br>наименование<br>профессии/<br>специальности СПО</th>
+            <th class="ts-dates">Срок<br>прохождения<br>практики</th>
+            <th class="ts-total">Общее<br>количество<br>обучающихся</th>
+            <th class="ts-orgs">Предприятия/Организации<br>(где проходит практика)</th>
+            <th class="ts-sups">Количество<br>наставников<br>от предприятия</th>
+            <th class="ts-mc">Количество<br>проведенных<br>мастер-классов с<br>использованием<br>материальной<br>базы работодателя</th>
+            <th class="ts-passed">Количество<br>обучающихся<br>прошедших<br>практику</th>
+            <th class="ts-failed">Количество<br>обучающихся<br>не прошедших<br>практику</th>
             <th class="ts-reasons">Причины</th>
           </tr>
           <tr class="ts-numbering-row">${numbering}</tr>
@@ -1063,46 +1109,49 @@
     </div>`;
   }
 
-  function downloadWordDoc(filename, bodyHtml) {
+  function downloadWordDoc(filename, bodyHtml, orientation) {
+    const isLandscape = orientation === 'landscape';
+    const pageCss = isLandscape
+      ? '@page Section1 { size: 841.9pt 595.3pt; mso-page-orientation: landscape; margin: 28.35pt 28.35pt 28.35pt 28.35pt; } div.Section1 { page: Section1; }'
+      : '@page Section1 { size: 595.3pt 841.9pt; mso-page-orientation: portrait; margin: 51.02pt 42.52pt 51.02pt 42.52pt; } div.Section1 { page: Section1; }';
+
+    const styles = isLandscape
+      ? `
+        body { font-family: "Times New Roman", Times, serif; font-size: 9pt; line-height: 1.15; color: #000; }
+        .ts-append { text-align: right; font-size: 9pt; margin: 0 0 6pt; line-height: 1.25; }
+        .report-title { text-align: center; font-size: 12pt; font-weight: bold; margin: 0 0 8pt; }
+        .teacher-summary-table { border-collapse: collapse; width: 780pt; table-layout: fixed; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+        .teacher-summary-table th, .teacher-summary-table td { border: 1pt solid #000; padding: 2pt 3pt; vertical-align: top; font-size: 8pt; line-height: 1.1; word-wrap: break-word; }
+        .teacher-summary-table th { text-align: center; font-weight: bold; vertical-align: middle; }
+        .ts-numbering-row td { text-align: center; vertical-align: middle; font-size: 8pt; padding: 1pt 2pt; }
+        .ts-num, .ts-total, .ts-sups, .ts-mc, .ts-passed, .ts-failed, .ts-num-num { text-align: center; vertical-align: middle; }
+        .ts-group { text-align: center; vertical-align: middle; font-weight: bold; }
+        .ts-specialty, .ts-dates, .ts-orgs, .ts-reasons { text-align: left; vertical-align: top; }
+      `
+      : `
+        body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.25; color: #000; }
+        .doc-title { text-align: center; font-size: 13pt; font-weight: bold; margin: 0 0 10pt; }
+        .report-title { text-align: center; font-size: 14pt; font-weight: bold; margin: 0 0 8pt; }
+        .report-group { text-align: center; font-size: 13pt; font-weight: bold; margin: 0 0 6pt; }
+        .doc-line { margin: 0 0 4pt; }
+        .doc-table { border-collapse: collapse; width: 510pt; table-layout: fixed; margin-top: 12pt; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+        .doc-table th, .doc-table td { border: 1pt solid #000; padding: 4pt 6pt; vertical-align: top; font-size: 11pt; word-wrap: break-word; }
+        .doc-table th { text-align: center; font-weight: bold; vertical-align: middle; }
+        .report-table { border-collapse: collapse; width: 510pt; table-layout: fixed; margin-top: 10pt; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+        .report-table th, .report-table td { border: 1pt solid #000; padding: 4pt 6pt; vertical-align: top; font-size: 11pt; word-wrap: break-word; }
+        .report-table th { text-align: center; font-weight: bold; vertical-align: middle; }
+        .col-num { text-align: center; }
+        .col-sign { text-align: center; min-height: 36pt; }
+        .report-footer { margin-top: 14pt; font-size: 11pt; line-height: 1.6; }
+        .report-footer-indent { padding-left: 218pt; }
+        .page-break { page-break-before: always; }
+      `;
+
     const docHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Документ практики</title><style>' +
-      '@page { size: A4 landscape; margin: 1.2cm 1cm; }' +
-      'body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.25; color: #000; }' +
-      '.doc-title { text-align: center; font-size: 13pt; font-weight: bold; margin: 0 0 10pt; }' +
-      '.report-title { text-align: center; font-size: 14pt; font-weight: bold; margin: 0 0 8pt; }' +
-      '.report-group { text-align: center; font-size: 13pt; font-weight: bold; margin: 0 0 6pt; }' +
-      '.doc-line { margin: 0 0 4pt; }' +
-      '.doc-table { border-collapse: collapse; width: 100%; margin-top: 12pt; }' +
-      '.doc-table th, .doc-table td { border: 1px solid #000; padding: 4pt 6pt; vertical-align: top; font-size: 11pt; }' +
-      '.doc-table th { text-align: center; font-weight: bold; }' +
-      '.report-table { border-collapse: collapse; width: 100%; margin-top: 10pt; }' +
-      '.report-table th, .report-table td { border: 1px solid #000; padding: 4pt 6pt; vertical-align: top; font-size: 11pt; }' +
-      '.report-table th { text-align: center; font-weight: bold; }' +
-      '.col-num { width: 7%; text-align: center; }' +
-      '.col-fio { width: 28%; }' +
-      '.col-base { width: 65%; }' +
-      '.col-place { width: 28%; }' +
-      '.col-basis { width: 35%; }' +
-      '.col-sign { width: 16%; min-height: 36pt; }' +
-      '.report-footer { margin-top: 14pt; font-size: 11pt; line-height: 1.6; }' +
-      '.report-footer-indent { padding-left: 218pt; }' +
-      '.page-break { page-break-before: always; }' +
-      '.ts-append { text-align: right; font-size: 11pt; margin: 0 0 10pt; line-height: 1.3; }' +
-      '.teacher-summary-table { border-collapse: collapse; width: 100%; table-layout: fixed; }' +
-      '.teacher-summary-table th, .teacher-summary-table td { border: 1px solid #000; padding: 3pt 4pt; vertical-align: top; font-size: 9pt; line-height: 1.15; word-wrap: break-word; }' +
-      '.teacher-summary-table th { text-align: center; font-weight: bold; }' +
-      '.ts-numbering-row td { text-align: center; font-size: 9pt; }' +
-      '.ts-num { width: 4%; text-align: center; }' +
-      '.ts-group { width: 6%; text-align: center; }' +
-      '.ts-specialty { width: 11%; }' +
-      '.ts-dates { width: 10%; }' +
-      '.ts-total { width: 7%; text-align: center; }' +
-      '.ts-orgs { width: 25%; }' +
-      '.ts-sups { width: 6%; text-align: center; }' +
-      '.ts-mc { width: 7%; text-align: center; }' +
-      '.ts-passed { width: 6%; text-align: center; }' +
-      '.ts-failed { width: 6%; text-align: center; }' +
-      '.ts-reasons { width: 12%; }' +
-      '</style></head><body>' + bodyHtml + '</body></html>';
+      pageCss +
+      styles +
+      '</style></head><body><div class="Section1">' + bodyHtml + '</div></body></html>';
+
     const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1129,7 +1178,7 @@
     }
     const safePeriod = String(period).replace(/[^\wа-яА-ЯёЁ-]+/g, '_');
     const suffix = sortedGroups.length === 1 ? sortedGroups[0] : 'все_группы';
-    downloadWordDoc(`Закрепление_практики_${safePeriod}_${suffix}.doc`, parts.join('\n'));
+    downloadWordDoc(`Закрепление_практики_${safePeriod}_${suffix}.doc`, parts.join('\n'), 'portrait');
     showToast('Документ «Закрепление» сформирован');
   }
 
@@ -1150,7 +1199,7 @@
     }
     const safePeriod = String(period).replace(/[^\wа-яА-ЯёЁ-]+/g, '_');
     const suffix = sortedGroups.length === 1 ? sortedGroups[0] : 'все_группы';
-    downloadWordDoc(`Отчет_практическая_подготовка_${safePeriod}_${suffix}.doc`, parts.join('\n'));
+    downloadWordDoc(`Отчет_практическая_подготовка_${safePeriod}_${suffix}.doc`, parts.join('\n'), 'portrait');
     showToast('Документ «Отчёт» сформирован');
   }
 
@@ -1162,7 +1211,7 @@
       return;
     }
     const safePeriod = String(period).replace(/[^\wа-яА-ЯёЁ-]+/g, '_');
-    downloadWordDoc(`Отчет_преподавателя_свод_${safePeriod}.doc`, html);
+    downloadWordDoc(`Отчет_преподавателя_свод_${safePeriod}.doc`, html, 'landscape');
     showToast('Документ «Свод преподавателя» сформирован');
   }
 
