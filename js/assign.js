@@ -15,6 +15,10 @@
   const studentGroupFilter = document.getElementById('studentGroupFilter');
   const studentSearch = document.getElementById('studentSearch');
   const studentList = document.getElementById('studentList');
+  const studentSelectedCount = document.getElementById('studentSelectedCount');
+  const selectedStudentsChips = document.getElementById('selectedStudentsChips');
+  const selectAllVisibleBtn = document.getElementById('selectAllVisibleBtn');
+  const clearStudentsBtn = document.getElementById('clearStudentsBtn');
 
   const placeSearch = document.getElementById('placeSearch');
   const placeMatchGroup = document.getElementById('placeMatchGroup');
@@ -26,6 +30,7 @@
   const selPlaceText = document.getElementById('selPlaceText');
   const mobileDatesToggle = document.getElementById('mobileDatesToggle');
   const mobileDatesText = document.getElementById('mobileDatesText');
+  const multiDatesNote = document.getElementById('multiDatesNote');
   const actionInputs = document.getElementById('actionInputs');
   const assignDateStart = document.getElementById('assignDateStart');
   const assignDateEnd = document.getElementById('assignDateEnd');
@@ -57,7 +62,7 @@
   let currentPeriod = '';
   let groupDates = {};
   let assignments = [];
-  let selectedStudent = null;
+  let selectedStudents = [];
   let selectedPlace = null;
 
   function esc(s) {
@@ -67,7 +72,7 @@
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2600);
+    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2800);
   }
   function showStatus(msg, err) {
     statusEl.textContent = msg;
@@ -138,17 +143,40 @@
     return (localStorage.getItem(LS_SCRIPT_URL) || (window.CONFIG && CONFIG.appsScriptUrl) || '').trim();
   }
 
+  function apiJsonp(url, action) {
+    return new Promise((resolve) => {
+      const cbName = 'mestapp_cb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      window[cbName] = function (data) { cleanup(); resolve(data); };
+      const script = document.createElement('script');
+      const sep = url.includes('?') ? '&' : '?';
+      script.src = url + sep + 'action=' + encodeURIComponent(action) + '&callback=' + cbName;
+      script.onerror = function () { cleanup(); resolve(null); };
+      function cleanup() {
+        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+      document.body.appendChild(script);
+      setTimeout(() => { cleanup(); resolve(null); }, 12000);
+    });
+  }
+
   async function apiGetSync() {
     const url = getScriptUrl();
     if (!url) return null;
+    apiGetSync.lastError = '';
     try {
       const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=sync', { cache: 'no-store' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const data = await r.json();
-      if (data && data.ok) return data;
+      if (r.ok) {
+        const data = await r.json();
+        if (data && data.ok) return data;
+        if (data && data.error) apiGetSync.lastError = data.error;
+      }
     } catch (e) {
-      console.warn('Apps Script sync error', e);
+      console.warn('Apps Script fetch error, trying JSONP...', e);
     }
+    const data = await apiJsonp(url, 'sync');
+    if (data && data.ok) return data;
+    if (data && data.error) apiGetSync.lastError = data.error;
     return null;
   }
 
@@ -264,46 +292,73 @@
       `(студентов в группе: ${cnt})`;
   }
 
-  function renderStudentsList() {
+  function isStudentSelected(student) {
+    return selectedStudents.some(s => s.name === student.name && s.group === student.group);
+  }
+
+  function renderSelectedChips() {
+    selectedStudentsChips.innerHTML = selectedStudents.map(s => {
+      const d = ensureGroupDates(currentPeriod, s.group);
+      return `<span class="chip" data-name="${esc(s.name)}" data-group="${esc(s.group)}">
+        <span>${esc(s.name)}</span>
+        <span class="chip-sub">(${esc(s.group)}: ${esc(formatDateDisplay(d.start))}–${esc(formatDateDisplay(d.end))})</span>
+        <button type="button" title="Убрать" data-remove-student="1">×</button>
+      </span>`;
+    }).join('');
+
+    selectedStudentsChips.querySelectorAll('button[data-remove-student]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const chip = btn.closest('.chip');
+        const name = chip.dataset.name, group = chip.dataset.group;
+        selectedStudents = selectedStudents.filter(s => !(s.name === name && s.group === group));
+        renderStudentsList();
+        renderSelectedChips();
+        renderPlacesList();
+        updateSelectedInfo();
+      };
+    });
+  }
+
+  function getVisibleStudents() {
     const g = studentGroupFilter.value;
     const q = studentSearch.value.trim().toLowerCase();
-    const list = students.filter(s => (!g || s.group === g) && (!q || s.name.toLowerCase().includes(q)));
+    return students.filter(s => (!g || s.group === g) && (!q || s.name.toLowerCase().includes(q)));
+  }
+
+  function renderStudentsList() {
+    const list = getVisibleStudents();
+    studentSelectedCount.textContent = `Выбрано: ${selectedStudents.length}`;
     if (!list.length) {
       studentList.innerHTML = '<div class="empty" style="padding:20px;">Студенты не найдены</div>';
+      renderSelectedChips();
       return;
     }
     studentList.innerHTML = list.map(s => {
-      const isSel = selectedStudent && selectedStudent.name === s.name && selectedStudent.group === s.group;
+      const isSel = isStudentSelected(s);
       return `<div class="picker-item${isSel ? ' selected' : ''}" data-name="${esc(s.name)}" data-group="${esc(s.group)}">
         <div class="title">${esc(s.name)}</div>
         <div class="meta"><span class="badge">${esc(s.group)}</span> ${esc(s.birthDate)}</div>
       </div>`;
     }).join('');
+
     studentList.querySelectorAll('.picker-item').forEach(el => {
       el.onclick = () => {
         const name = el.dataset.name, group = el.dataset.group;
-        selectedStudent = students.find(x => x.name === name && x.group === group) || null;
-        if (selectedStudent) {
-          dateGroupSelect.value = selectedStudent.group;
-          studentGroupFilter.value = selectedStudent.group;
-          loadDatesIntoInputs();
-          const d = ensureGroupDates(currentPeriod, selectedStudent.group);
-          assignDateStart.value = d.start || '';
-          assignDateEnd.value = d.end || '';
-          renderStudentsList();
-          renderPlacesList();
-          updateSelectedInfo();
-          if (isMobile() && !selectedPlace && placeSection) {
-            setTimeout(() => {
-              const rect = placeSection.getBoundingClientRect();
-              if (rect.top > window.innerHeight * 0.55 || rect.top < 0) {
-                placeSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }
-            }, 120);
-          }
+        const st = students.find(x => x.name === name && x.group === group);
+        if (!st) return;
+        if (isStudentSelected(st)) {
+          selectedStudents = selectedStudents.filter(x => !(x.name === name && x.group === group));
+        } else {
+          selectedStudents.push(st);
         }
+        renderStudentsList();
+        renderSelectedChips();
+        renderPlacesList();
+        updateSelectedInfo();
       };
     });
+    renderSelectedChips();
   }
 
   function countPlaceLoad(place) {
@@ -312,12 +367,17 @@
 
   function renderPlacesList() {
     const q = placeSearch.value.trim().toLowerCase();
-    const onlyGroup = placeMatchGroup.checked && selectedStudent;
+    const onlyGroup = placeMatchGroup.checked && selectedStudents.length > 0;
+    const selectedGroups = new Set(selectedStudents.map(s => s.group));
+
     const list = practices.filter(p => {
-      if (onlyGroup && p.groups.length > 0 && !p.groups.includes(selectedStudent.group)) return false;
+      if (onlyGroup) {
+        if (p.groups.length > 0 && !p.groups.some(g => selectedGroups.has(g))) return false;
+      }
       if (q && !p.searchBlob.includes(q)) return false;
       return true;
     });
+
     if (!list.length) {
       placeList.innerHTML = '<div class="empty" style="padding:20px;">Места не найдены</div>';
       return;
@@ -327,26 +387,35 @@
       const load = countPlaceLoad(p);
       const gr = p.groups.length ? p.groups.map(g => `<span class="badge">${esc(g)}</span>`).join(' ') : '<span class="badge gray">Без группы</span>';
       const addr = (p.address || '').replace(/\s+/g, ' ').trim();
-      return `<div class="picker-item${isSel ? ' selected' : ''}" data-name="${esc(p.name)}" data-contract="${esc(p.contractNo)}">
+      return `<div class="picker-item place-item${isSel ? ' selected' : ''}" data-name="${esc(p.name)}" data-contract="${esc(p.contractNo)}">
         <div class="title">${esc(p.name)}</div>
         <div class="meta">${gr} · Дог. ${esc(p.contractNo || '—')}${p.supervisor ? ' · ' + esc(p.supervisor) : ''}${load ? ' · <span class="badge green">Записано: ' + load + '</span>' : ''}</div>
         <div class="addr">${esc(addr)}</div>
       </div>`;
     }).join('');
+
     placeList.querySelectorAll('.picker-item').forEach(el => {
       el.onclick = () => {
         const name = el.dataset.name, contract = el.dataset.contract;
         selectedPlace = practices.find(x => x.name === name && x.contractNo === contract) || null;
         renderPlacesList();
         updateSelectedInfo();
-        if (isMobile()) {
-          showToast(selectedPlace ? 'Место выбрано — нажмите «Назначить» внизу' : 'Выбор сброшен');
-        }
       };
     });
   }
 
   function updateMobileDatesText() {
+    if (selectedStudents.length > 1) {
+      mobileDatesText.textContent = `по группам (${selectedStudents.length})`;
+      multiDatesNote.classList.add('show');
+      assignDateStart.disabled = true;
+      assignDateEnd.disabled = true;
+      return;
+    }
+    multiDatesNote.classList.remove('show');
+    assignDateStart.disabled = false;
+    assignDateEnd.disabled = false;
+
     const s = assignDateStart.value;
     const e = assignDateEnd.value;
     if (s && e) {
@@ -356,11 +425,41 @@
     }
   }
 
-  function updateSelectedInfo() {
-    selStudentText.textContent = selectedStudent ? `${selectedStudent.name} (${selectedStudent.group})` : 'не выбран';
-    selPlaceText.textContent = selectedPlace ? `${selectedPlace.name}${selectedPlace.contractNo ? ' (дог. ' + selectedPlace.contractNo + ')' : ''}` : 'не выбрано';
-    assignBtn.disabled = !(selectedStudent && selectedPlace);
+  function syncDateInputsForSelection() {
+    if (selectedStudents.length === 1) {
+      const st = selectedStudents[0];
+      dateGroupSelect.value = st.group;
+      loadDatesIntoInputs();
+      const d = ensureGroupDates(currentPeriod, st.group);
+      assignDateStart.value = d.start || '';
+      assignDateEnd.value = d.end || '';
+    } else if (selectedStudents.length > 1) {
+      assignDateStart.value = '';
+      assignDateEnd.value = '';
+    }
     updateMobileDatesText();
+  }
+
+  function updateSelectedInfo() {
+    if (selectedStudents.length === 0) {
+      selStudentText.textContent = 'не выбраны';
+    } else if (selectedStudents.length === 1) {
+      selStudentText.textContent = `${selectedStudents[0].name} (${selectedStudents[0].group})`;
+    } else {
+      const groups = [...new Set(selectedStudents.map(s => s.group))].join(', ');
+      selStudentText.textContent = `выбрано: ${selectedStudents.length} (${groups})`;
+    }
+
+    selPlaceText.textContent = selectedPlace
+      ? `${selectedPlace.name}${selectedPlace.contractNo ? ' (дог. ' + selectedPlace.contractNo + ')' : ''}`
+      : 'не выбрано';
+
+    assignBtn.disabled = !(selectedStudents.length && selectedPlace);
+    assignBtn.textContent = selectedStudents.length > 1
+      ? `Назначить (${selectedStudents.length} студ.)`
+      : 'Назначить на практику';
+
+    syncDateInputsForSelection();
   }
 
   function renderAssignments() {
@@ -446,62 +545,84 @@
     saveLocalState();
     await apiPost({ action: 'saveDate', period: currentPeriod, group: g, start, end });
     updateGroupSummary();
-    if (selectedStudent && selectedStudent.group === g) {
+    if (selectedStudents.length === 1 && selectedStudents[0].group === g) {
       assignDateStart.value = start;
       assignDateEnd.value = end;
-      updateMobileDatesText();
     }
+    renderSelectedChips();
+    updateMobileDatesText();
     renderAssignments();
     showToast(`Даты для ${g} (${currentPeriod}) сохранены`);
   }
 
-  async function assignStudent() {
-    if (!selectedStudent || !selectedPlace) return;
+  async function assignStudents() {
+    if (!selectedStudents.length || !selectedPlace) return;
     const period = currentPeriod;
-    const group = selectedStudent.group;
-    const dateS = assignDateStart.value || ensureGroupDates(period, group).start;
-    const dateE = assignDateEnd.value || ensureGroupDates(period, group).end;
-    if (!dateS || !dateE) { showToast('Не заданы даты практики'); return; }
+    const single = selectedStudents.length === 1;
 
-    const existingIdx = assignments.findIndex(a => a.period === period && a.studentName === selectedStudent.name);
-    if (existingIdx >= 0) {
-      const ok = confirm(`У ${selectedStudent.name} уже есть место на период «${period}». Заменить на «${selectedPlace.name}»?`);
+    const existing = assignments.filter(a => a.period === period && selectedStudents.some(s => s.name === a.studentName));
+    if (existing.length) {
+      const ok = confirm(`У ${existing.length} студент(ов) уже есть место на период «${period}». Заменить на «${selectedPlace.name}»?`);
       if (!ok) return;
-      assignments.splice(existingIdx, 1);
+      assignments = assignments.filter(a => !(a.period === period && selectedStudents.some(s => s.name === a.studentName)));
     }
 
-    const rec = {
-      id: 'a' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-      period,
-      group,
-      dateStart: dateS,
-      dateEnd: dateE,
-      studentName: selectedStudent.name,
-      studentBirth: selectedStudent.birthDate,
-      practiceName: selectedPlace.name,
-      practiceAddress: (selectedPlace.address || '').replace(/\s+/g, ' ').trim(),
-      contractNo: selectedPlace.contractNo,
-      contractDate: selectedPlace.contractDate,
-      supervisor: selectedPlace.supervisor,
-      supervisorPhone: selectedPlace.supervisorPhone,
-      supervisorRole: selectedPlace.supervisorRole,
-      director: selectedPlace.director,
-      directorRole: selectedPlace.directorRole,
-      inn: selectedPlace.inn,
-      rusprofile: selectedPlace.rusprofile,
-      comment: assignComment.value.trim(),
-      createdAt: new Date().toISOString()
-    };
-    assignments.push(rec);
+    const created = [];
+    for (const st of selectedStudents) {
+      let dateS, dateE;
+      if (single) {
+        const gd = ensureGroupDates(period, st.group);
+        dateS = assignDateStart.value || gd.start;
+        dateE = assignDateEnd.value || gd.end;
+      } else {
+        const gd = ensureGroupDates(period, st.group);
+        dateS = gd.start;
+        dateE = gd.end;
+      }
+      if (!dateS || !dateE) {
+        showToast(`Не заданы даты для группы ${st.group} в периоде ${period}`);
+        return;
+      }
+      const rec = {
+        id: 'a' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        period,
+        group: st.group,
+        dateStart: dateS,
+        dateEnd: dateE,
+        studentName: st.name,
+        studentBirth: st.birthDate,
+        practiceName: selectedPlace.name,
+        practiceAddress: (selectedPlace.address || '').replace(/\s+/g, ' ').trim(),
+        contractNo: selectedPlace.contractNo,
+        contractDate: selectedPlace.contractDate,
+        supervisor: selectedPlace.supervisor,
+        supervisorPhone: selectedPlace.supervisorPhone,
+        supervisorRole: selectedPlace.supervisorRole,
+        director: selectedPlace.director,
+        directorRole: selectedPlace.directorRole,
+        inn: selectedPlace.inn,
+        rusprofile: selectedPlace.rusprofile,
+        comment: assignComment.value.trim(),
+        createdAt: new Date().toISOString()
+      };
+      created.push(rec);
+    }
+
+    assignments.push(...created);
     saveLocalState();
-    await apiPost({ action: 'saveAssignment', assignment: rec });
+    for (const rec of created) {
+      await apiPost({ action: 'saveAssignment', assignment: rec });
+    }
 
     selectedPlace = null;
+    selectedStudents = [];
     assignComment.value = '';
+    placeMatchGroup.checked = false;
+    renderStudentsList();
     renderPlacesList();
     updateSelectedInfo();
     renderAssignments();
-    showToast(`Назначено: ${rec.studentName} → ${rec.practiceName}`);
+    showToast(`Назначено: ${created.length} студ. → ${created[0].practiceName}`);
   }
 
   async function deleteAssignment(id) {
@@ -653,31 +774,6 @@
         loadDatesIntoInputs();
         renderAssignments();
       }
-      if (params.get('student')) {
-        const sName = params.get('student');
-        const st = students.find(x => x.name === sName);
-        if (st) {
-          selectedStudent = st;
-          studentGroupFilter.value = st.group;
-          dateGroupSelect.value = st.group;
-          loadDatesIntoInputs();
-          const d = ensureGroupDates(currentPeriod, st.group);
-          assignDateStart.value = d.start;
-          assignDateEnd.value = d.end;
-          renderStudentsList();
-          renderPlacesList();
-          updateSelectedInfo();
-        }
-      }
-      if (params.get('place')) {
-        const pName = params.get('place');
-        const pl = practices.find(x => x.name === pName);
-        if (pl) {
-          selectedPlace = pl;
-          renderPlacesList();
-          updateSelectedInfo();
-        }
-      }
     } catch (e) {
       showStatus('Ошибка загрузки данных: ' + e.message, true);
       console.error(e);
@@ -688,12 +784,13 @@
     currentPeriod = periodSelect.value;
     saveLocalState();
     loadDatesIntoInputs();
-    if (selectedStudent) {
-      const d = ensureGroupDates(currentPeriod, selectedStudent.group);
+    if (selectedStudents.length === 1) {
+      const d = ensureGroupDates(currentPeriod, selectedStudents[0].group);
       assignDateStart.value = d.start || '';
       assignDateEnd.value = d.end || '';
-      updateMobileDatesText();
     }
+    renderSelectedChips();
+    updateMobileDatesText();
     renderPlacesList();
     renderAssignments();
     assignPeriodFilter.value = currentPeriod;
@@ -717,10 +814,29 @@
 
   studentGroupFilter.onchange = renderStudentsList;
   studentSearch.oninput = renderStudentsList;
+  selectAllVisibleBtn.onclick = () => {
+    const visible = getVisibleStudents();
+    visible.forEach(st => {
+      if (!isStudentSelected(st)) selectedStudents.push(st);
+    });
+    renderStudentsList();
+    renderSelectedChips();
+    renderPlacesList();
+    updateSelectedInfo();
+    showToast(`Выбрано студентов: ${selectedStudents.length}`);
+  };
+  clearStudentsBtn.onclick = () => {
+    selectedStudents = [];
+    renderStudentsList();
+    renderSelectedChips();
+    renderPlacesList();
+    updateSelectedInfo();
+  };
+
   placeSearch.oninput = renderPlacesList;
   placeMatchGroup.onchange = renderPlacesList;
 
-  assignBtn.onclick = assignStudent;
+  assignBtn.onclick = assignStudents;
 
   mobileDatesToggle.onclick = () => {
     const open = actionInputs.classList.toggle('expanded');
@@ -744,7 +860,15 @@
   exportDatesBtn.onclick = exportDates;
 
   saveScriptUrlBtn.onclick = async () => {
-    const u = scriptUrlInput.value.trim();
+    let u = scriptUrlInput.value.trim();
+    if (u && u.includes('googleusercontent.com')) {
+      showStatus('Это ссылка редиректа googleusercontent.com. Нужна ссылка вида https://script.google.com/macros/s/.../exec из «Управление развертываниями».', true);
+      return;
+    }
+    if (u && !u.endsWith('/exec') && !u.endsWith('/dev')) {
+      showStatus('URL должен заканчиваться на /exec (Web App URL из Apps Script).', true);
+      return;
+    }
     localStorage.setItem(LS_SCRIPT_URL, u);
     updateSyncStatus();
     if (u) {
@@ -754,7 +878,8 @@
         showToast('Связь с Google Таблицей установлена!');
         location.reload();
       } else {
-        showStatus('Не удалось подключиться к Apps Script. Проверьте URL и доступ «Все».', true);
+        const err = apiGetSync.lastError ? ' (' + apiGetSync.lastError + ')' : '';
+        showStatus('Не удалось подключиться к Apps Script' + err + '. Запустите testSync в привязанном к таблице скрипте и разрешите доступ, затем обновите развёртывание (Новая версия).', true);
       }
     } else {
       showToast('URL очищен, сохранение локальное');

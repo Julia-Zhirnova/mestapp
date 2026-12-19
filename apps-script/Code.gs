@@ -1,20 +1,17 @@
-/**
- * Google Apps Script для сайта практики (mestapp).
- * 1) Откройте вашу Google Таблицу -> Расширения -> Apps Script
- * 2) Вставьте этот код в Code.gs
- * 3) Развернуть -> Новое развертывание -> Веб-приложение
- *    - Запуск от имени: Я
- *    - У кого есть доступ: Все
- * 4) Скопируйте URL (.../exec) и вставьте на сайте в блоке "Настройка сохранения в Google Таблицу".
- */
+var SPREADSHEET_ID = '';
+
+function getSS_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss) return ss;
+  if (SPREADSHEET_ID) return SpreadsheetApp.openById(SPREADSHEET_ID);
+  throw new Error('Скрипт не привязан к таблице. Откройте Google Таблицу → Расширения → Apps Script, либо укажите SPREADSHEET_ID.');
+}
 
 function getSheet_(name, headers) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = getSS_();
   var sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
-  if (sh.getLastRow() === 0) {
-    sh.appendRow(headers);
-  }
+  if (sh.getLastRow() === 0) sh.appendRow(headers);
   return sh;
 }
 
@@ -32,45 +29,32 @@ function assignSheet_() {
 }
 
 function syncAll_() {
-  var dSh = datesSheet_();
-  var aSh = assignSheet_();
-  var dVals = dSh.getDataRange().getDisplayValues();
-  var aVals = aSh.getDataRange().getDisplayValues();
+  var dVals = datesSheet_().getDataRange().getDisplayValues();
+  var aVals = assignSheet_().getDataRange().getDisplayValues();
   var dates = [];
   for (var i = 1; i < dVals.length; i++) {
     if (!dVals[i][0]) continue;
-    dates.push({
-      period: dVals[i][0],
-      group: dVals[i][1],
-      start: dVals[i][2],
-      end: dVals[i][3]
-    });
+    dates.push({ period: dVals[i][0], group: dVals[i][1], start: dVals[i][2], end: dVals[i][3] });
   }
   var assignments = [];
   for (var j = 1; j < aVals.length; j++) {
     if (!aVals[j][0]) continue;
     assignments.push({
-      id: aVals[j][0],
-      period: aVals[j][1],
-      group: aVals[j][2],
-      dateStart: aVals[j][3],
-      dateEnd: aVals[j][4],
-      studentName: aVals[j][5],
-      practiceName: aVals[j][6],
-      practiceAddress: aVals[j][7],
-      contractNo: aVals[j][8],
-      supervisor: aVals[j][9],
-      supervisorPhone: aVals[j][10],
-      supervisorRole: aVals[j][11],
-      director: aVals[j][12],
-      directorRole: aVals[j][13],
-      inn: aVals[j][14],
-      rusprofile: aVals[j][15],
-      comment: aVals[j][16],
-      createdAt: aVals[j][17]
+      id: aVals[j][0], period: aVals[j][1], group: aVals[j][2],
+      dateStart: aVals[j][3], dateEnd: aVals[j][4], studentName: aVals[j][5],
+      practiceName: aVals[j][6], practiceAddress: aVals[j][7], contractNo: aVals[j][8],
+      supervisor: aVals[j][9], supervisorPhone: aVals[j][10], supervisorRole: aVals[j][11],
+      director: aVals[j][12], directorRole: aVals[j][13], inn: aVals[j][14],
+      rusprofile: aVals[j][15], comment: aVals[j][16], createdAt: aVals[j][17]
     });
   }
   return { ok: true, dates: dates, assignments: assignments };
+}
+
+function testSync() {
+  var res = syncAll_();
+  Logger.log(JSON.stringify(res));
+  return res;
 }
 
 function saveDate_(p) {
@@ -83,8 +67,7 @@ function saveDate_(p) {
     }
   }
   sh.appendRow([p.period, p.group, p.start, p.end]);
-  var last = sh.getLastRow();
-  sh.getRange(last, 3, 1, 2).setNumberFormat('@');
+  sh.getRange(sh.getLastRow(), 3, 1, 2).setNumberFormat('@');
   return { ok: true };
 }
 
@@ -102,15 +85,11 @@ function saveAssignment_(p) {
   for (var i = 1; i < vals.length; i++) {
     if (String(vals[i][0]) === String(a.id) ||
         (String(vals[i][1]) === String(a.period) && String(vals[i][5]) === String(a.studentName))) {
-      found = i + 1;
-      break;
+      found = i + 1; break;
     }
   }
-  if (found > 0) {
-    sh.getRange(found, 1, 1, row.length).setValues([row]);
-  } else {
-    sh.appendRow(row);
-  }
+  if (found > 0) sh.getRange(found, 1, 1, row.length).setValues([row]);
+  else sh.appendRow(row);
   return { ok: true };
 }
 
@@ -118,10 +97,7 @@ function deleteAssignment_(id) {
   var sh = assignSheet_();
   var vals = sh.getDataRange().getValues();
   for (var i = vals.length - 1; i >= 1; i--) {
-    if (String(vals[i][0]) === String(id)) {
-      sh.deleteRow(i + 1);
-      return { ok: true };
-    }
+    if (String(vals[i][0]) === String(id)) { sh.deleteRow(i + 1); return { ok: true }; }
   }
   return { ok: true };
 }
@@ -133,10 +109,18 @@ function jsonOut_(obj) {
 
 function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) || '';
-  if (action === 'sync') {
-    return jsonOut_(syncAll_());
+  var callback = e && e.parameter && e.parameter.callback;
+  var result;
+  try {
+    result = (action === 'sync') ? syncAll_() : { ok: true, service: 'mestapp' };
+  } catch (err) {
+    result = { ok: false, error: String(err) };
   }
-  return jsonOut_({ ok: true, service: 'mestapp' });
+  if (callback) {
+    return ContentService.createTextOutput(callback + '(' + JSON.stringify(result) + ');')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return jsonOut_(result);
 }
 
 function doPost(e) {
@@ -144,11 +128,8 @@ function doPost(e) {
   try {
     lock.waitLock(15000);
     var payload = {};
-    if (e && e.postData && e.postData.contents) {
-      payload = JSON.parse(e.postData.contents);
-    } else if (e && e.parameter) {
-      payload = e.parameter;
-    }
+    if (e && e.postData && e.postData.contents) payload = JSON.parse(e.postData.contents);
+    else if (e && e.parameter) payload = e.parameter;
     var action = payload.action || '';
     if (action === 'saveDate') return jsonOut_(saveDate_(payload));
     if (action === 'saveAssignment') return jsonOut_(saveAssignment_(payload));

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Запись на практику</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body data-page="assign">
   <header class="header"><div class="container">
@@ -23,7 +23,7 @@
     <details class="sync-box panel" id="syncPanel">
       <summary>Настройка сохранения в Google Таблицу (Apps Script)</summary>
       <p class="sync-hint">
-        Вставьте URL веб-приложения Google Apps Script (заканчивается на <code>/exec</code>), чтобы назначения и даты сохранялись прямо в вашу Google Таблицу. Если поле пустое — данные сохраняются локально в браузере и доступны для экспорта в CSV.
+        Вставьте URL веб-приложения Google Apps Script (заканчивается на <code>/exec</code>, вида <code>https://script.google.com/macros/s/.../exec</code>). Если поле пустое — данные сохраняются локально в браузере и доступны для экспорта в CSV.
       </p>
       <div class="form-row">
         <div class="form-field" style="flex:3;">
@@ -63,23 +63,34 @@
     </section>
 
     <section class="panel">
-      <h3>2. Выберите студента (ФИО) и место практики</h3>
+      <h3>2. Выберите студентов (можно несколько из любых групп) и место практики</h3>
       <div class="grid-2">
         <div class="picker-card" id="studentSection">
-          <h4>Студент</h4>
+          <div class="picker-head">
+            <h4>Студенты</h4>
+            <span class="picker-count" id="studentSelectedCount">Выбрано: 0</span>
+          </div>
           <div class="picker-controls">
             <select id="studentGroupFilter"><option value="">Все группы</option></select>
             <input type="text" id="studentSearch" placeholder="Поиск ФИО...">
           </div>
+          <div class="picker-bulk">
+            <button type="button" class="secondary small" id="selectAllVisibleBtn">Выбрать найденных</button>
+            <button type="button" class="secondary small" id="clearStudentsBtn">Сбросить выбор</button>
+          </div>
+          <div id="selectedStudentsChips" class="selected-chips"></div>
           <div id="studentList" class="picker-list"></div>
         </div>
+
         <div class="picker-card" id="placeSection">
-          <h4>Место практики</h4>
+          <div class="picker-head">
+            <h4>Место практики</h4>
+          </div>
           <div class="picker-controls">
             <input type="text" id="placeSearch" placeholder="Поиск по названию, ИНН, адресу...">
           </div>
           <label class="picker-check">
-            <input type="checkbox" id="placeMatchGroup"> Только для группы студента
+            <input type="checkbox" id="placeMatchGroup"> Только для групп выбранных студентов
           </label>
           <div id="placeList" class="picker-list"></div>
         </div>
@@ -88,8 +99,8 @@
       <div class="action-bar" id="actionBar">
         <div class="selected-info" id="selectedInfo">
           <div class="selected-box" id="jumpStudentBtn">
-            <span class="sel-label">Студент</span>
-            <strong id="selStudentText">не выбран</strong>
+            <span class="sel-label">Студенты</span>
+            <strong id="selStudentText">не выбраны</strong>
           </div>
           <div class="selected-box" id="jumpPlaceBtn">
             <span class="sel-label">Место</span>
@@ -101,6 +112,10 @@
           <span>📅 Даты: <span id="mobileDatesText">—</span></span>
           <span class="chev">▾</span>
         </button>
+
+        <div id="multiDatesNote" class="multi-dates-note">
+          Для нескольких студентов даты берутся из настроек их групп в разделе 1.
+        </div>
 
         <div class="action-inputs" id="actionInputs">
           <div class="form-field">
